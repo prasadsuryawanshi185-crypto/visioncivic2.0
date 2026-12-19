@@ -4,58 +4,49 @@ import { LucideIcon } from 'lucide-react';
 interface KPICardProps {
   title: string;
   value: string | number;
-  subtitle: string;
+  subtitle?: string;
   icon: LucideIcon;
-  colorClass: string;
+  tone?: 'navy' | 'teal' | 'emerald' | 'amber' | 'red';
   badgeText?: string;
-  badgeType?: 'danger' | 'warning' | 'success' | 'info';
 }
+
+const TONE_MAP = {
+  navy: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+  teal: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+  emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+  amber: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+  red: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300',
+};
 
 export const KPICard: React.FC<KPICardProps> = ({
   title,
   value,
   subtitle,
   icon: Icon,
-  colorClass,
+  tone = 'navy',
   badgeText,
-  badgeType = 'info',
 }) => {
   return (
-    <div className="bg-slate-900/80 backdrop-blur-md border border-slate-800/80 rounded-2xl p-5 hover:border-slate-700/80 transition-all duration-200 shadow-xl group">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-          {title}
-        </span>
-        <div className={`p-2.5 rounded-xl ${colorClass} group-hover:scale-110 transition-transform duration-200`}>
-          <Icon className="h-5 w-5" />
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-col justify-between gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{title}</p>
+          <p className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">{value}</p>
+        </div>
+        <div className={`p-2 rounded-lg shrink-0 ${TONE_MAP[tone]}`}>
+          <Icon className="h-4 w-4" />
         </div>
       </div>
-
-      <div className="mt-4 flex items-baseline justify-between">
-        <span className="text-3xl font-extrabold tracking-tight text-slate-100">
-          {value}
-        </span>
-
-        {badgeText && (
-          <span
-            className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-              badgeType === 'danger'
-                ? 'bg-red-950/80 text-red-400 border border-red-800/60'
-                : badgeType === 'warning'
-                ? 'bg-amber-950/80 text-amber-400 border border-amber-800/60'
-                : badgeType === 'success'
-                ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/60'
-                : 'bg-cyan-950/80 text-cyan-400 border border-cyan-800/60'
-            }`}
-          >
-            {badgeText}
-          </span>
-        )}
-      </div>
-
-      <p className="mt-1 text-xs text-slate-400 font-medium">
-        {subtitle}
-      </p>
+      {(subtitle || badgeText) && (
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+          {subtitle && <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{subtitle}</span>}
+          {badgeText && (
+            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${TONE_MAP[tone]}`}>
+              {badgeText}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -1,328 +1,97 @@
-# 🏙️ CivicAI — AI-Powered Public Infrastructure Monitoring System
+# CivicSense — AI-Powered Smart Civic Infrastructure Monitoring & Predictive Management Platform
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js Version](https://img.shields.io/badge/Node.js-%3E%3D18.0.0-green.svg)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-19.0-61dafb.svg)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6.svg)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-6.1-646cff.svg)](https://vitejs.dev/)
-[![Powered By Gemini AI](https://img.shields.io/badge/Powered%20By-Google%20Gemini%201.5-8E44AD.svg)](https://ai.google.dev/)
-[![Hacktoberfest](https://img.shields.io/badge/Hacktoberfest-2024%2F2025-FFA726.svg)](https://hacktoberfest.com/)
+CivicSense transforms and extends the original `CivicAI` repository into a cohesive, role-based, predictive smart-city governance platform:
 
-**CivicAI** is an end-to-end, enterprise-grade public infrastructure monitoring platform designed for smart city governance and municipal public works departments. Powered by **Google Gemini 1.5 Flash Computer Vision**, CivicAI automates municipal issue detection, prioritizes repairs through a multi-factor algorithmic queue, clusters citizen complaint noise, and verifies repairs post-completion using automated visual analysis.
+**REPORT → DETECT → PRIORITIZE → PREDICT → ASSIGN → REPAIR → VERIFY**
+
+> **Transparency Notice:** Seeded Bengaluru municipal data, weather scenarios, prototype risk scores, seasonal forecasts, and vehicle-camera/social/news signals are explicitly labelled as demo/simulated data. Live Gemini Vision & AI Copilot activate automatically when `GEMINI_API_KEY` is configured in `server/.env`.
 
 ---
 
-## 📋 Table of Contents
-
-- [Key Features](#-key-features)
-- [Architecture & Tech Stack](#-architecture--tech-stack)
-- [Project Directory Structure](#-project-directory-structure)
-- [Algorithmic Priority Engine](#-algorithmic-priority-engine)
-- [Getting Started](#-getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Environment Configuration](#environment-configuration)
-  - [Running the Monorepo](#running-the-monorepo)
-- [API Reference](#-api-reference)
-- [AI Vision & Demo Mode](#-ai-vision--demo-mode)
-- [Contributing](#-contributing)
-- [License](#-license)
-
----
-
-## ✨ Key Features
-
-### 🔍 1. Computer Vision Defect Detection
-- Upload images of public infrastructure issues (e.g., potholes, damaged roads, overflowing drains, broken streetlights, waterlogging).
-- **Gemini 1.5 Flash Vision API** instantly analyzes surface defects, estimates risk factors, calculates confidence ratings, and assigns responsible municipal departments.
-
-### 📊 2. Dynamic Algorithmic Priority Engine
-- Replaces first-come-first-served queues with an objective multi-factor scoring model.
-- Prioritizes issues based on defect severity, citizen complaint velocity, structural exposure, location traffic volume, and AI confidence.
-- Provides transparent human-readable explanations for every priority classification (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`).
-
-### 🗺️ 3. Geo-Spatial Infrastructure Map & Queue
-- Interactive maps powered by **Leaflet & OpenStreetMap** displaying color-coded markers for pending, in-progress, and resolved municipal incidents.
-- Geofenced clustering view to group repeated complaints into single work orders.
-
-### 🛠️ 4. AI Post-Repair Verification System
-- Field contractors upload post-repair verification photos.
-- Automated computer vision compares before-and-after states to verify 100% surface restoration before closing work orders.
-
-### 📈 5. Command & Analytics Dashboard
-- Executive health score tracking across core sectors: **Roads, Streetlights, Drainage, and Water Management**.
-- Zone-level breakdown (e.g., Central Business District, Industrial Zones) and historical resolution trend charts powered by **Recharts**.
-
----
-
-## 🏗️ Architecture & Tech Stack
-
-```
-                                 ┌────────────────────────┐
-                                 │     Client (React)     │
-                                 │  Vite + TS + Tailwind  │
-                                 └───────────┬────────────┘
-                                             │ HTTP / REST
-                                             ▼
-                                 ┌────────────────────────┐
-                                 │    Server (Express)    │
-                                 │  Node.js + TypeScript  │
-                                 └─────┬──────────────┬───┘
-                                       │              │
-                   Multer File Uploads │              │ AI Vision Prompts
-                                       ▼              ▼
-                              ┌──────────────┐  ┌───────────────────┐
-                              │ /uploads Dir │  │  Google Gemini    │
-                              │ (Local Storage) │ 1.5 Flash Vision  │
-                              └──────────────┘  └───────────────────┘
-```
-
-### **Frontend (`client/`)**
-- **Framework:** React 19 + TypeScript + Vite 6
-- **Styling:** Tailwind CSS v4
-- **Mapping:** Leaflet & React Leaflet 5
-- **Data Visualization:** Recharts
-- **Icons:** Lucide React
-- **Routing:** React Router DOM v7
-
-### **Backend (`server/`)**
-- **Runtime:** Node.js + Express + TypeScript (`tsx`)
-- **AI Integration:** `@google/generative-ai` (Gemini 1.5 Flash Model)
-- **Upload Engine:** Multer
-- **Cross-Origin Handling:** CORS
-
-### **Monorepo Orchestration**
-- **Concurrency:** `concurrently` for unified client-server lifecycle management via single npm scripts.
-
----
-
-## 📁 Project Directory Structure
-
-```
-CivicAI-Infrastructure-Monitoring/
-├── client/                         # Frontend Application
-│   ├── src/
-│   │   ├── components/            # Reusable UI Components (Map, KPICard, Analytics, etc.)
-│   │   ├── pages/                 # Main Views (LandingPage, DashboardPage, ReportPage, IssueDetailPage)
-│   │   ├── services/              # API Integration Client (api.ts)
-│   │   └── types/                 # TypeScript Types & Interfaces
-│   ├── package.json
-│   └── vite.config.ts
-├── server/                         # Express Backend Application
-│   ├── src/
-│   │   ├── controllers/           # Request Handlers (issue.controller.ts)
-│   │   ├── data/                  # Seed & Mock Data (mockIssues.ts)
-│   │   ├── routes/                # Express API Routing (api.routes.ts)
-│   │   ├── services/              # Business Logic (gemini.service.ts, priority.service.ts)
-│   │   ├── types/                 # Server Type Definitions
-│   │   └── server.ts              # Entry Point & Express Application Setup
-│   ├── .env.example
-│   └── package.json
-├── package.json                    # Monorepo root script runner
-└── README.md                       # Master Documentation
-```
-
----
-
-## 🧮 Algorithmic Priority Engine
-
-CivicAI calculates an objective **Priority Score (0 - 100)** using five weighted components:
-
-$$\text{Priority Score} = S_{\text{severity}} + S_{\text{reports}} + S_{\text{age}} + S_{\text{location}} + S_{\text{confidence}}$$
-
-| Factor | Weight | Maximum Score | Description |
-| :--- | :---: | :---: | :--- |
-| **Defect Severity** | 40% | 40 pts | `CRITICAL` (40 pts), `HIGH` (30 pts), `MEDIUM` (20 pts), `LOW` (15 pts) |
-| **Citizen Reports** | 20% | 20 pts | Scaled at $1.5 \times \text{reports count}$, capped at 20 points |
-| **Issue Age** | 15% | 15 pts | Scaled at $0.65 \times \text{unresolved days}$, capped at 15 points |
-| **Location Importance** | 15% | 15 pts | High-traffic arterial roads (15 pts) vs low-traffic lanes (8 pts) |
-| **AI Confidence** | 10% | 10 pts | Direct multiplier of Gemini vision model confidence rating |
-
-### Classification Tiers
-- **CRITICAL** ($\ge 90$ pts): Immediate dispatch within 6 hours.
-- **HIGH** ($75 - 89$ pts): Priority repair within 24–48 hours.
-- **MEDIUM** ($50 - 74$ pts): Scheduled municipal queue.
-- **LOW** ($< 50$ pts): Routine maintenance schedule.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-Ensure you have the following installed on your system:
-- **Node.js**: `v18.0.0` or higher
-- **npm**: `v9.0.0` or higher
-
-### Installation
-
-1. **Clone the Repository:**
-   ```bash
-   git clone https://github.com/Abhinav1574k/CivicAI-AI-Powered-Public-Infrastructure-Monitoring-System.git
-   cd CivicAI-AI-Powered-Public-Infrastructure-Monitoring-System
-   ```
-
-2. **Install All Dependencies:**
-   ```bash
-   # Install root dependencies
-   npm install
-
-   # Install server dependencies
-   npm install --prefix server
-
-   # Install client dependencies
-   npm install --prefix client
-   ```
-
-### Environment Configuration
-
-1. Create a `.env` file inside the `server/` directory:
-   ```bash
-   cp server/.env.example server/.env
-   ```
-
-2. Edit `server/.env` with your Google Gemini API key:
-   ```env
-   GEMINI_API_KEY=your_google_gemini_api_key_here
-   PORT=5000
-   ```
-
-> 💡 **Note:** If `GEMINI_API_KEY` is not provided, CivicAI automatically switches to **AI Demo Mode**, generating realistic fallback computer vision responses.
-
-### Running the Monorepo
-
-Start both the backend server and frontend client simultaneously with a single root command:
+## 1. Quick Start
 
 ```bash
-npm run dev
+npm install
+npm install --prefix server
+npm install --prefix client
 ```
 
-- **Frontend Application:** Access at `http://localhost:5173`
-- **Backend API:** Running at `http://localhost:5000/api`
-- **Health Check:** `http://localhost:5000/health`
+Copy `server/.env.example` to `server/.env`:
+```env
+PORT=5000
+GEMINI_API_KEY=your_gemini_api_key_here
+JWT_SECRET=replace_with_a_long_random_secret_in_production
+CLIENT_ORIGIN=http://localhost:5173
+NODE_ENV=development
+```
 
-#### Individual Service Scripts
+Start locally (use `PORT=5055` if port `5000` is occupied on your machine):
+```powershell
+$env:PORT="5055"; npm.cmd run dev:server
+# Second terminal:
+$env:VITE_PROXY_TARGET="http://localhost:5055"; npm.cmd run dev:client
+```
 
-If you wish to run services individually:
-
+Production build:
 ```bash
-# Backend server only (watches typescript changes)
-npm run dev:server
-
-# Frontend client only
-npm run dev:client
-
-# Production build for both client & server
 npm run build
+NODE_ENV=production JWT_SECRET="<32+-char-random-secret>" npm run start --prefix server
 ```
 
 ---
 
-## 📡 API Reference
+## 2. Demo Role Accounts (Password: `demo123`)
 
-### Health Check
-
-```http
-GET /health
-```
-**Response:**
-```json
-{
-  "status": "online",
-  "service": "CivicAI Infrastructure Engine",
-  "geminiConfigured": true,
-  "timestamp": "2026-10-06T19:40:00.000Z"
-}
-```
+| Role | Email | Key Capabilities |
+| :--- | :--- | :--- |
+| **Authority** | `authority@civicsense.demo` | Command center, assign contractors, root-cause tagging, Monsoon Mode, escalation sweep, AI repair check, human Approve/Reopen gate, AI Copilot, calendar & budget updates, signal promotion, reset demo DB |
+| **Contractor** | `contractor@civicsense.demo` | View assigned work orders with live SLA countdown, update progress, upload completion photos, view scorecards & warranties |
+| **Citizen** | `citizen@civicsense.demo` | Submit reports, override AI output, link duplicates, track status, earn Civic Credit Points, flag unresolved repairs to reopen |
+| **Public** | *(No login required)* | Open zero-PII `/public` transparency portal |
 
 ---
 
-### Issues Endpoints
+## 3. Reliable 3-Minute Hackathon Judge Demo Sequence
 
-#### 1. List All Issues
-```http
-GET /api/issues
-```
-- **Query Parameters:** `type` (string), `severity` (string), `status` (string)
-- **Returns:** Array of issues sorted descending by `priorityScore`.
-
-#### 2. Get Issue Details
-```http
-GET /api/issues/:id
-```
-- **Returns:** Single issue object matched by unique ID (e.g., `CIV-1001`).
-
-#### 3. Analyze Image with Gemini Vision
-```http
-POST /api/analyze
-```
-- **Body:** `multipart/form-data` with `image` file field.
-- **Returns:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "issueType": "Pothole",
-      "confidence": 0.94,
-      "severity": "HIGH",
-      "description": "Asphalt surface disintegration with sub-base depression (~80cm width).",
-      "department": "Public Works Department (PWD)",
-      "recommendedAction": "Immediate hot-mix asphalt patching and structural compaction.",
-      "riskFactors": [
-        "High collision risk for two-wheelers",
-        "Accelerated moisture penetration"
-      ],
-      "riskScore": 87,
-      "isDemoMode": false
-    }
-  }
-  ```
-
-#### 4. Submit New Citizen Report
-```http
-POST /api/issues
-Content-Type: application/json
-```
-- **Body:** `{ type, latitude, longitude, locationName, severity, confidence, department, description, recommendedAction, riskFactors, image }`
-
-#### 5. Update Issue Status & Repair Verification
-```http
-PATCH /api/issues/:id/status
-Content-Type: application/json
-```
-- **Body:** `{ status: "RESOLVED", afterImage: "data:image/jpeg;base64,..." }`
-
-#### 6. Get Municipal Dashboard Statistics
-```http
-GET /api/dashboard/stats
-```
-- **Returns:** Comprehensive KPI breakdown, sector health scores, and charts data.
+1. **Public View (`/public`):** Show zero-PII live KPIs, ward health chart, budget utilization, and anonymized public map.
+2. **Citizen AI Reporting (`/report`):** Click **Sample: Pothole (Hospital Rd)** → **Run AI Issue Classification** (note explicit live/fallback badge) → correct a field if desired → observe **Live Duplicate Detection** flagging `CIV-1042` (`86%` match). Either link into `CIV-1042` or submit a new ticket nearby.
+3. **Authority Login (`/login`):** One-click sign in as **Municipal Authority Officer**.
+4. **Incident Deep Dive (`/issues/CIV-1042`):** Show 6-step lifecycle stepper, **6-factor Priority Score breakdown**, **Repeat-Failure Alert** (`REP-2026-01`, `REP-2026-02`), and **Root-Cause Dependency Graph** (`CIV-1043` drain blockage). Add a `VERIFIED` root-cause tag and watch the graph update live.
+5. **Monsoon Mode (`/monsoon`):** Activate `MONSOON_ALERT` (`58 mm/hr` demo scenario) → watch priority scores & linked work-order scores recalculate dynamically.
+6. **Intelligence Hub (`/intelligence`):** Walk through **Predictive Risk** (with confidence indicators), **Seasonal Forecast** chart, **Geospatial Clusters** (`250m`/`450m`/`800m`), and **Signals (Sim)** promotion button.
+7. **Emergency Routes (`/emergency`):** Show Haversine proximity alerts near hospitals/fire stations (no invented alternate routing).
+8. **AI Copilot (`/copilot`):** Click *"Which ward has the most unresolved complaints?"* and *"Show the five most critical civic issues."* — confirm live-DB grounding.
+9. **Repair Accountability (`/contractor` → `/issues/CIV-331`):** Upload/submit a completion photo, run **AI Comparison**, then click **Approve & Verify** → warranty activated, ward budget updated, 30-day warranty inspection auto-scheduled on Maintenance Calendar, and `+50` Civic Credit Points awarded.
+10. **Clean Reset:** Click **Reset Demo** in `/dashboard` before the next judge group.
 
 ---
 
-## 🤖 AI Vision & Demo Mode
+## 4. Deployment Guide
 
-CivicAI is built to work out of the box with zero setup friction:
-
-- **With API Key:** Connects to `gemini-1.5-flash` model for live inference on uploaded defect photographs.
-- **Without API Key (Demo Mode):** Activates fallback inspection engine providing deterministic multi-category analysis, making it ideal for offline testing, code reviews, and presentations.
-
----
-
-## 🤝 Contributing
-
-Contributions are warmly welcomed, especially during **Hacktoberfest**!
-
-1. **Fork** the Repository
-2. **Create** a feature branch: `git checkout -b feature/amazing-feature`
-3. **Commit** your changes: `git commit -m 'Add amazing feature'`
-4. **Push** to the branch: `git push origin feature/amazing-feature`
-5. **Open** a Pull Request
-
-Please review open issues or create a new issue before starting work on major features.
+- **Backend (`server/`):** Deploy to Render, Railway, or Fly.io.
+  - Build command: `npm install && npm run build`
+  - Start command: `node dist/server.js`
+  - Required env vars: `NODE_ENV=production`, `JWT_SECRET` (≥16 chars; server refuses to boot in production without it), `CLIENT_ORIGIN` (exact frontend URL), optional `GEMINI_API_KEY`.
+- **Storage, Persistent Disk & Backup Procedures:**
+  - Note: CivicSense uses an atomic **JSON file store** at `server/data/civicsense-db.json` (not SQLite) and stores uploaded photos locally in `server/uploads/`.
+  - **Mount a persistent disk** covering `server/data` and `server/uploads` on Render/Railway/Fly.io — ephemeral container filesystems wipe both records and photos on every deploy/restart.
+  - **Backup:** Schedule periodic copies of `server/data/civicsense-db.json` and `server/uploads/` to object storage (e.g. GCS/S3) or off-host snapshots.
+  - **File Storage Limits:** Local disk uploads do not scale across multiple horizontal backend replicas; migrate to S3/GCS + PostgreSQL before multi-instance production use.
+  - **Quick Reset (Demo):** Authority users can reset the database via `POST /api/admin/demo/reset` or **Reset Demo** on `/dashboard`.
+- **Frontend (`client/`):** Deploy to Vercel or Netlify.
+  - Build command: `npm install && npm run build`
+  - Output directory: `dist`
+  - Env var: `VITE_API_URL=https://<your-backend-host>/api`
 
 ---
 
-## 📄 License
+## 5. Honest Limitations & Current Boundaries
 
-This project is licensed under the [MIT License](LICENSE). Feel free to use, modify, and distribute it for open source or commercial applications.
+- **Live Gemini API untested in this environment:** `GEMINI_API_KEY` is not set locally; live image classification, before/after visual diffing, and LLM Copilot prose are implemented and guarded with fallbacks, but require verification with a real key.
+- **Prototype heuristics (not validated ML):** Predictive Risk scores and Seasonal Forecasts are transparent heuristic models over demo/historical records (`isPrototypeEstimate: true`), not statistically trained forecasts.
+- **Simulated external feeds:** Weather scenarios (Monsoon Mode), vehicle-camera detections, social media mentions, and news signals are clearly labelled demo prototypes.
+- **No turn-by-turn routing engine:** Emergency Route Protection computes exact Haversine obstruction distances and issues warnings without inventing alternate routes.
+- **Persistence layer:** Single-file atomic JSON store (`server/data/civicsense-db.json`) is ideal for hackathon demos/single-node deployments, not high-concurrency multi-replica production.
+- **i18n coverage:** The `EN / HI / KN` switcher actively translates the navigation shell and header; body copy inside individual pages remains English.
+- **Interactive browser visual QA:** Backend builds, frontend production bundle compilation, APIs, RBAC, PII stripping, calculations, and the 16-step end-to-end pothole workflow were verified programmatically; interactive headless-browser visual/mobile viewport checks were not run in this environment (no browser automation tool attached).
+- **Dependency advisory:** `multer@1.4.5-lts.2` remains at 1.x (inherited from the original repo) for `@types/multer` compatibility; upgrade to `multer@2.x` before public internet deployment.

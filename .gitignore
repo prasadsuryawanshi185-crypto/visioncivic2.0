@@ -1,5 +1,6 @@
-node_modules/
-dist/
+node_modules
+dist
 .env
-.env.*
-!.env.example
+server/uploads/*
+server/data/civicsense-db.json
+*.log

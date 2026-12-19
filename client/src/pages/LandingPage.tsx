@@ -1,230 +1,260 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Cpu,
-  AlertTriangle,
-  LayoutDashboard,
-  Sparkles,
-  Zap,
-  CheckCircle2,
-  MapPin,
-  ArrowRight,
-  ShieldCheck,
-  Layers,
   Activity,
+  ArrowRight,
+  Bot,
+  Camera,
+  CheckCircle2,
+  CloudRain,
+  Eye,
+  GitBranch,
+  HardHat,
+  Layers,
+  LayoutDashboard,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  UserCheck,
+  Zap,
 } from 'lucide-react';
+import { fetchDashboardStats } from '../services/api';
+import { DashboardStats } from '../types';
+
+const WORKFLOW_STEPS = [
+  'REPORT',
+  'DETECT',
+  'PRIORITIZE',
+  'PREDICT',
+  'ASSIGN',
+  'REPAIR',
+  'VERIFY',
+];
 
 export const LandingPage: React.FC = () => {
-  return (
-    <div className="space-y-24 py-8">
-      {/* HERO SECTION */}
-      <section className="relative overflow-hidden pt-8 pb-16">
-        {/* Subtle Background Glows */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-cyan-500/10 rounded-full blur-[120px] pointer-events-none"></div>
-        <div className="absolute top-1/3 left-1/3 w-[400px] h-[250px] bg-indigo-500/10 rounded-full blur-[100px] pointer-events-none"></div>
+  const navigate = useNavigate();
+  const [stats, setStats] = useState<DashboardStats | null>(null);
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-8">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/90 border border-cyan-800/60 shadow-lg">
-            <Sparkles className="h-4 w-4 text-cyan-400" />
-            <span className="text-xs font-semibold text-cyan-300">
-              Next-Gen Municipal Infrastructure AI
-            </span>
+  useEffect(() => {
+    fetchDashboardStats().then(setStats).catch(() => {});
+  }, []);
+
+  const innovations = [
+    {
+      icon: Zap,
+      title: 'Dynamic Public Impact Prioritization',
+      desc: '0–100 transparent score combining severity, affected commuters, hospital/school proximity, complaint density, rainfall risk, and unresolved duration.',
+      to: '/dashboard',
+    },
+    {
+      icon: TrendingUp,
+      title: 'Predictive Infrastructure Failure Engine',
+      desc: 'Prototype risk scores flagging wards likely to face repeat potholes or waterlogging before the next storm using historical repair records.',
+      to: '/intelligence',
+    },
+    {
+      icon: GitBranch,
+      title: 'Root-Cause & Dependency Mapping',
+      desc: 'Visual graphs linking drainage blockage → waterlogging → potholes → traffic disruption, distinguishing verified records from suspected hypotheses.',
+      to: '/intelligence',
+    },
+    {
+      icon: CloudRain,
+      title: 'Monsoon & Disaster Mode',
+      desc: 'One-click emergency view surfacing waterlogged underpasses, vulnerable wards, and dynamically elevating weather-sensitive priority scores.',
+      to: '/monsoon',
+    },
+    {
+      icon: ShieldCheck,
+      title: 'AI Before/After Repair Verification',
+      desc: 'Contractors upload completion photos, AI runs an advisory comparison, and human municipal officers approve or reopen before closing.',
+      to: '/issues/CIV-331',
+    },
+    {
+      icon: Bot,
+      title: 'Data-Grounded AI Copilot',
+      desc: 'Ask municipal questions in natural language—answers come strictly from live database statistics without hallucinated numbers.',
+      to: '/copilot',
+    },
+  ];
+
+  return (
+    <div className="space-y-8 pb-8">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-10 border border-slate-800 shadow-xl">
+        <div className="max-w-3xl space-y-5 relative z-10">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-300 text-xs font-semibold">
+            <Sparkles className="h-3.5 w-3.5" />
+            Smart Civic Infrastructure Monitoring & Predictive Management
           </div>
 
-          {/* Headline */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white leading-tight">
-            Smarter Cities.{' '}
-            <span className="bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
-              Faster Repairs.
-            </span>
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            From Reactive Complaints to{' '}
+            <span className="text-teal-300">Predictive, Accountable Governance.</span>
           </h1>
 
-          {/* Subtitle */}
-          <p className="max-w-3xl mx-auto text-lg sm:text-xl text-slate-300 font-medium leading-relaxed">
-            AI-powered infrastructure monitoring that detects public issues, prioritizes what matters most, and verifies repairs using computer vision.
+          <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+            <strong>CivicSense</strong> transforms municipal infrastructure management by connecting citizen photo reports,
+            AI defect detection, public-impact prioritization, duplicate & repeat-failure clustering, monsoon readiness,
+            and human-verified repair accountability in one cohesive platform.
           </p>
 
-          {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+          <div className="flex flex-wrap gap-3 pt-2">
             <Link
               to="/report"
-              className="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-extrabold text-base flex items-center justify-center gap-3 transition-all shadow-xl shadow-cyan-950/50 hover:scale-105"
+              className="px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-lg transition-colors"
             >
-              <AlertTriangle className="h-5 w-5" />
-              Report an Issue
+              <Camera className="h-4 w-4" /> Report an Issue
             </Link>
-
             <Link
               to="/dashboard"
-              className="w-full sm:w-auto px-8 py-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-700 font-bold text-base flex items-center justify-center gap-3 transition-all shadow-lg hover:scale-105"
+              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center gap-2 transition-colors"
             >
-              <LayoutDashboard className="h-5 w-5 text-cyan-400" />
-              Open Command Center
+              <LayoutDashboard className="h-4 w-4" /> Municipal Command Center
+            </Link>
+            <Link
+              to="/public"
+              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold text-sm flex items-center gap-2 transition-colors"
+            >
+              <Eye className="h-4 w-4" /> Public Dashboard
             </Link>
           </div>
+        </div>
 
-          {/* Visually Impressive Command Center Preview Banner */}
-          <div className="mt-16 relative rounded-2xl overflow-hidden border border-slate-800/80 shadow-2xl bg-slate-900/90 group">
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent z-10 pointer-events-none"></div>
-
-            <div className="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-red-500/80"></span>
-                <span className="h-3 w-3 rounded-full bg-yellow-500/80"></span>
-                <span className="h-3 w-3 rounded-full bg-green-500/80"></span>
-                <span className="text-xs font-mono text-slate-400 ml-2">civic-ai.gov/dashboard</span>
-              </div>
-              <span className="text-xs font-mono text-cyan-400 flex items-center gap-1.5 font-semibold">
-                <Activity className="h-3.5 w-3.5" /> LIVE MUNICIPAL STREAM
-              </span>
-            </div>
-
-            <div className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
-              {/* Preview Card 1 */}
-              <div className="bg-slate-950/80 p-5 rounded-xl border border-slate-800/80 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-red-400 bg-red-950/80 px-2 py-0.5 rounded border border-red-800/60 font-bold">
-                    CRITICAL #1042
-                  </span>
-                  <span className="text-xs font-extrabold text-cyan-400 font-mono">Priority 94/100</span>
-                </div>
-                <h4 className="font-bold text-slate-100 text-sm">Deep Structural Pothole</h4>
-                <p className="text-xs text-slate-400">MG Road Junction • 17 Citizen Reports Clustered</p>
-                <div className="flex items-center gap-2 text-[11px] text-emerald-400 font-semibold pt-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> AI Priority Auto-Escalated
-                </div>
-              </div>
-
-              {/* Preview Card 2 */}
-              <div className="bg-slate-950/80 p-5 rounded-xl border border-slate-800/80 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-orange-400 bg-orange-950/80 px-2 py-0.5 rounded border border-orange-800/60 font-bold">
-                    HIGH #812
-                  </span>
-                  <span className="text-xs font-extrabold text-amber-400 font-mono">Priority 91/100</span>
-                </div>
-                <h4 className="font-bold text-slate-100 text-sm">Overflowing Storm Drain</h4>
-                <p className="text-xs text-slate-400">Indiranagar 100ft Road • Public Health Risk</p>
-                <div className="flex items-center gap-2 text-[11px] text-cyan-400 font-semibold pt-1">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Work Order #WO-8841 Dispatched
-                </div>
-              </div>
-
-              {/* Preview Card 3 */}
-              <div className="bg-slate-950/80 p-5 rounded-xl border border-slate-800/80 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800/60 font-bold">
-                    VERIFIED #331
-                  </span>
-                  <span className="text-xs font-extrabold text-emerald-400 font-mono">96% Accuracy</span>
-                </div>
-                <h4 className="font-bold text-slate-100 text-sm">Streetlight Fixture Restored</h4>
-                <p className="text-xs text-slate-400">Koramangala 5th Block • Restored 100% Lumens</p>
-                <div className="flex items-center gap-2 text-[11px] text-emerald-400 font-semibold pt-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> AI Repair Verified
-                </div>
-              </div>
-            </div>
+        {/* Workflow Strip */}
+        <div className="mt-8 pt-6 border-t border-white/10">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
+            End-to-End CivicSense Lifecycle
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {WORKFLOW_STEPS.map((step, i) => (
+              <React.Fragment key={step}>
+                <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-bold tracking-wide text-teal-200">
+                  {step}
+                </span>
+                {i < WORKFLOW_STEPS.length - 1 && <ArrowRight className="h-3.5 w-3.5 text-slate-400" />}
+              </React.Fragment>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* CORE CAPABILITIES */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center space-y-3 mb-12">
-          <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-extrabold">
-            Core Architecture
+      {/* Live Metrics Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Active Incidents (Live DB)</p>
+          <p className="text-2xl font-bold mt-1">{stats?.totalIncidents ?? '—'}</p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            Clustered from {stats?.totalCitizenReports ?? '—'} citizen reports
+          </p>
+        </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">City Health Index</p>
+          <p className="text-2xl font-bold mt-1 text-blue-700 dark:text-sky-400">
+            {stats ? `${stats.infrastructureHealth.overall}/100` : '—'}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Across 8 monitored demo wards</p>
+        </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Repeat-Failure Alerts</p>
+          <p className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
+            {stats?.repeatFailuresCount ?? '—'}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Matched against prior repair records</p>
+        </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Human-Verified Repairs</p>
+          <p className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
+            {stats?.verifiedIssues ?? '—'}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">AI advisory + officer sign-off</p>
+        </div>
+      </section>
+
+      {/* Flagship Scenario Callout */}
+      <section className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-sky-300">
+            Featured End-to-End Demo Scenario
           </span>
-          <h2 className="text-3xl font-extrabold text-white">
-            3 Core Capabilities Built for Municipal Scale
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            CIV-1042: Critical Pothole Near City General Hospital (MG Road, Ward 112)
           </h2>
+          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
+            Walk through the complete lifecycle: 4 clustered citizen reports, hospital proximity priority score,
+            2 prior failed patch records, suspected drainage root cause (CIV-1043), contractor assignment, before/after
+            photo comparison, and mandatory human verification.
+          </p>
         </div>
+        <button
+          onClick={() => navigate('/issues/CIV-1042')}
+          className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs flex items-center gap-2 shrink-0"
+        >
+          Inspect CIV-1042 <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Capability 1 */}
-          <div className="bg-slate-900/60 border border-slate-800 p-8 rounded-2xl space-y-4 hover:border-cyan-500/50 transition-all duration-300 group shadow-xl">
-            <div className="h-12 w-12 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
-              <Cpu className="h-6 w-6" />
-            </div>
-            <h3 className="text-xl font-bold text-slate-100">AI Computer Vision Detection</h3>
-            <p className="text-sm text-slate-400 leading-relaxed">
-              Gemini Multi-Modal Vision instant classification of potholes, waterlogging, damaged pavement, and dark corridors with severity analysis.
-            </p>
-          </div>
-
-          {/* Capability 2 */}
-          <div className="bg-slate-900/60 border border-slate-800 p-8 rounded-2xl space-y-4 hover:border-indigo-500/50 transition-all duration-300 group shadow-xl">
-            <div className="h-12 w-12 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition-transform">
-              <Zap className="h-6 w-6" />
-            </div>
-            <h3 className="text-xl font-bold text-slate-100">Priority Intelligence Engine</h3>
-            <p className="text-sm text-slate-400 leading-relaxed">
-              Algorithmic priority matrix factoring AI severity score (40%), report frequency (20%), issue age (15%), and traffic exposure vector.
-            </p>
-          </div>
-
-          {/* Capability 3 */}
-          <div className="bg-slate-900/60 border border-slate-800 p-8 rounded-2xl space-y-4 hover:border-emerald-500/50 transition-all duration-300 group shadow-xl">
-            <div className="h-12 w-12 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <h3 className="text-xl font-bold text-slate-100">Automated Repair Verification</h3>
-            <p className="text-sm text-slate-400 leading-relaxed">
-              Post-repair photo analysis verifying complete defect remediation prior to work order closure and contractor payment release.
-            </p>
-          </div>
+      {/* Innovations Grid */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Signature Innovations</h2>
+          <span className="text-xs text-slate-500">Demo dataset clearly labelled</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {innovations.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.title}
+                to={item.to}
+                className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 rounded-xl p-5 shadow-sm transition-all space-y-2.5"
+              >
+                <div className="h-10 w-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-400 flex items-center justify-center">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-sky-400">
+                  {item.title}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{item.desc}</p>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      {/* WORKFLOW PIPELINE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800/80 rounded-3xl p-8 sm:p-12 shadow-2xl">
-          <div className="text-center space-y-3 mb-10">
-            <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-extrabold">
-              End-to-End Workflow
-            </span>
-            <h2 className="text-3xl font-extrabold text-white">
-              Detect → Prioritize → Resolve → Verify
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 relative">
-            <div className="bg-slate-950/80 p-6 rounded-2xl border border-slate-800 text-center space-y-3">
-              <span className="inline-block px-3 py-1 rounded-full bg-cyan-950 text-cyan-400 font-mono text-xs font-extrabold">STEP 1</span>
-              <h4 className="font-extrabold text-lg text-white">Detect</h4>
-              <p className="text-xs text-slate-400">Citizen uploads photo; AI identifies issue type & severity.</p>
-            </div>
-
-            <div className="bg-slate-950/80 p-6 rounded-2xl border border-slate-800 text-center space-y-3">
-              <span className="inline-block px-3 py-1 rounded-full bg-indigo-950 text-indigo-400 font-mono text-xs font-extrabold">STEP 2</span>
-              <h4 className="font-extrabold text-lg text-white">Prioritize</h4>
-              <p className="text-xs text-slate-400">Priority Engine calculates 0-100 score & merges duplicate reports.</p>
-            </div>
-
-            <div className="bg-slate-950/80 p-6 rounded-2xl border border-slate-800 text-center space-y-3">
-              <span className="inline-block px-3 py-1 rounded-full bg-amber-950 text-amber-400 font-mono text-xs font-extrabold">STEP 3</span>
-              <h4 className="font-extrabold text-lg text-white">Resolve</h4>
-              <p className="text-xs text-slate-400">Dispatched automatically to responsible municipal department.</p>
-            </div>
-
-            <div className="bg-slate-950/80 p-6 rounded-2xl border border-slate-800 text-center space-y-3">
-              <span className="inline-block px-3 py-1 rounded-full bg-emerald-950 text-emerald-400 font-mono text-xs font-extrabold">STEP 4</span>
-              <h4 className="font-extrabold text-lg text-white">Verify</h4>
-              <p className="text-xs text-slate-400">Computer vision checks field completion photo against baseline.</p>
-            </div>
-          </div>
-
-          <div className="mt-10 text-center">
+      {/* Role Dashboards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { title: 'Citizen Portal', icon: UserCheck, desc: 'Report issues, track lifecycle, earn civic credit points.', to: '/citizen' },
+          { title: 'Authority Dashboard', icon: Layers, desc: 'Command center, priority queue, verification, copilot.', to: '/dashboard' },
+          { title: 'Contractor Ops', icon: HardHat, desc: 'Assigned work orders, progress updates, completion photos.', to: '/contractor' },
+          { title: 'Public Transparency', icon: Activity, desc: 'Open city stats, ward health, budgets, zero citizen PII.', to: '/public' },
+        ].map((r) => {
+          const Icon = r.icon;
+          return (
             <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm transition-all shadow-lg shadow-cyan-500/20"
+              key={r.title}
+              to={r.to}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 rounded-xl p-4 flex flex-col justify-between gap-3 transition-colors"
             >
-              Explore Live Command Center <ArrowRight className="h-4 w-4" />
+              <div className="space-y-1.5">
+                <Icon className="h-5 w-5 text-teal-600 dark:text-teal-400" />
+                <h3 className="font-bold text-sm">{r.title}</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{r.desc}</p>
+              </div>
+              <span className="text-xs font-semibold text-blue-700 dark:text-sky-400 flex items-center gap-1">
+                Open <ArrowRight className="h-3 w-3" />
+              </span>
             </Link>
-          </div>
-        </div>
+          );
+        })}
       </section>
+
+      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3">
+        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+        Built on the existing CivicAI React + TypeScript + Vite + Express + Leaflet + Recharts + Gemini stack, extended
+        with persistent storage, real RBAC auth, dynamic geospatial intelligence, and transparent fallback labelling.
+      </div>
     </div>
   );
 };

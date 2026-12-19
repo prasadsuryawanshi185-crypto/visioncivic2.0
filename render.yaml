@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: civicsense-api
+    env: node
+    rootDir: server
+    buildCommand: npm install && npm run build
+    startCommand: node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+    disk:
+      name: civicsense-storage
+      mountPath: /opt/render/project/src/server/data
+      sizeGB: 1
