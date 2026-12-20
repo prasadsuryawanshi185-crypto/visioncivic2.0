@@ -314,7 +314,9 @@ export const getRootCause = (req: Request, res: Response) => {
     return res.json({ success: true, data: buildRootCauseGraph(issue, db.issues, db.repairRecords) });
   }
 
-  const graphs = db.issues.slice(0, 8).map((i) => buildRootCauseGraph(i, db.issues, db.repairRecords));
+  const graphs = [...db.issues]
+    .sort((a, b) => b.priorityScore - a.priorityScore)
+    .map((i) => buildRootCauseGraph(i, db.issues, db.repairRecords));
   res.json({ success: true, data: graphs });
 };
 
@@ -698,10 +700,21 @@ export const getNotifications = (req: Request, res: Response) => {
 export const markNotificationRead = (req: Request, res: Response) => {
   const db = loadDb();
   const n = db.notifications.find((item) => item.id === req.params.id);
-  if (n) {
-    n.read = true;
-    saveDb(db);
+  if (!n) {
+    return res.status(404).json({ success: false, message: 'Notification not found.' });
   }
+  const role = req.authUser?.role;
+  const uid = req.authUser?.userId;
+  const allowed =
+    n.targetRole === 'ALL' ||
+    (n.userId && uid && n.userId === uid) ||
+    (!n.userId && role === n.targetRole) ||
+    role === 'AUTHORITY';
+  if (!allowed) {
+    return res.status(403).json({ success: false, message: 'Not authorized to update this notification.' });
+  }
+  n.read = true;
+  saveDb(db);
   res.json({ success: true });
 };
 

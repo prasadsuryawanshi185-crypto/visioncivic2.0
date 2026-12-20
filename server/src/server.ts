@@ -4,6 +4,7 @@ import cors from 'cors';
 import path from 'path';
 import apiRoutes from './routes/api.routes.js';
 import { getDbFilePath, loadDb } from './data/database.js';
+import { securityHeaders } from './middleware/security.middleware.js';
 import { SERVER_ROOT, UPLOADS_DIR, ensureServerDirs } from './utils/paths.js';
 
 // Always load server/.env regardless of the launch working directory
@@ -12,23 +13,29 @@ dotenv.config({ path: path.join(SERVER_ROOT, '.env') });
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
+app.set('trust proxy', 1);
+app.use(securityHeaders);
 ensureServerDirs();
 
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://localhost:3000',
-  process.env.CLIENT_ORIGIN,
-].filter(Boolean) as string[];
+const configuredOrigins = (process.env.CLIENT_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins = new Set<string>([
+  ...configuredOrigins,
+  ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://localhost:3000']),
+]);
 
 app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
-      if (
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app') ||
-        process.env.NODE_ENV !== 'production'
-      ) {
+      const normalized = origin.replace(/\/+$/, '');
+      if (allowedOrigins.has(normalized)) {
+        return callback(null, true);
+      }
+      if (process.env.NODE_ENV !== 'production' && /^http:\/\/localhost:\d+$/.test(normalized)) {
         return callback(null, true);
       }
       return callback(new Error(`Origin ${origin} not allowed by CORS`));

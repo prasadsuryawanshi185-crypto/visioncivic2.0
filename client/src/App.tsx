@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { Layout } from './components/Layout';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 const LandingPage = lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -35,25 +36,27 @@ export const App: React.FC = () => {
         <AuthProvider>
           <BrowserRouter>
             <Layout>
-              <Suspense fallback={<PageLoader />}>
-                <Routes>
-                  <Route path="/" element={<LandingPage />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/report" element={<ReportPage />} />
-                  <Route path="/map" element={<MapPage />} />
-                  <Route path="/dashboard" element={<DashboardPage />} />
-                  <Route path="/issues/:id" element={<IssueDetailPage />} />
-                  <Route path="/intelligence" element={<IntelligencePage />} />
-                  <Route path="/monsoon" element={<MonsoonPage />} />
-                  <Route path="/wards" element={<WardsPage />} />
-                  <Route path="/emergency" element={<EmergencyPage />} />
-                  <Route path="/copilot" element={<CopilotPage />} />
-                  <Route path="/contractor" element={<ContractorPage />} />
-                  <Route path="/citizen" element={<CitizenPage />} />
-                  <Route path="/public" element={<PublicDashboardPage />} />
-                  <Route path="*" element={<LandingPage />} />
-                </Routes>
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    <Route path="/" element={<LandingPage />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/report" element={<ReportPage />} />
+                    <Route path="/map" element={<MapPage />} />
+                    <Route path="/dashboard" element={<DashboardPage />} />
+                    <Route path="/issues/:id" element={<IssueDetailPage />} />
+                    <Route path="/intelligence" element={<IntelligencePage />} />
+                    <Route path="/monsoon" element={<MonsoonPage />} />
+                    <Route path="/wards" element={<WardsPage />} />
+                    <Route path="/emergency" element={<EmergencyPage />} />
+                    <Route path="/copilot" element={<CopilotPage />} />
+                    <Route path="/contractor" element={<ContractorPage />} />
+                    <Route path="/citizen" element={<CitizenPage />} />
+                    <Route path="/public" element={<PublicDashboardPage />} />
+                    <Route path="*" element={<LandingPage />} />
+                  </Routes>
+                </Suspense>
+              </ErrorBoundary>
             </Layout>
           </BrowserRouter>
         </AuthProvider>

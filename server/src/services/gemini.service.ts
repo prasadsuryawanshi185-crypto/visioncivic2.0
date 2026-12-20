@@ -289,13 +289,6 @@ export function getFallbackAIAnalysis(hintName: string = '', reason: FallbackRea
   };
 }
 
-function resolveLocalUploadPath(imageUrl?: string): string | null {
-  if (!imageUrl || !imageUrl.startsWith('/uploads/')) return null;
-  const filename = path.basename(imageUrl);
-  const fullPath = path.join(UPLOADS_DIR, filename);
-  return fs.existsSync(fullPath) ? fullPath : null;
-}
-
 export async function verifyRepairWithGemini(issue: Issue): Promise<{
   aiVerdict: 'LIKELY_RESOLVED' | 'PARTIALLY_RESOLVED' | 'ISSUE_STILL_VISIBLE' | 'INCONCLUSIVE';
   aiConfidence: number | null;

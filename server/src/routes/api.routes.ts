@@ -46,9 +46,14 @@ import {
   updateBudgetRecord,
 } from '../controllers/intelligence.controller.js';
 import { authenticate, optionalAuth, requireRole } from '../middleware/auth.middleware.js';
+import { createRateLimiter, verifyUploadedImage } from '../middleware/security.middleware.js';
 import { UPLOADS_DIR, ensureServerDirs } from '../utils/paths.js';
 
 const router = Router();
+
+const authLimiter = createRateLimiter({ windowMs: 60_000, max: 20, keyPrefix: 'auth' });
+const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 15, keyPrefix: 'ai' });
+const submitLimiter = createRateLimiter({ windowMs: 60_000, max: 25, keyPrefix: 'submit' });
 
 ensureServerDirs();
 
@@ -71,8 +76,8 @@ const upload = multer({
 });
 
 // Auth routes
-router.post('/auth/login', login);
-router.post('/auth/register', register);
+router.post('/auth/login', authLimiter, login);
+router.post('/auth/register', authLimiter, register);
 router.get('/auth/me', authenticate, getMe);
 
 // Public transparency & weather (no PII)
@@ -83,9 +88,9 @@ router.get('/wards', getWards);
 // Issues & AI reporting
 router.get('/issues', optionalAuth, getAllIssues);
 router.get('/issues/:id', optionalAuth, getIssueById);
-router.post('/analyze', optionalAuth, upload.single('image'), analyzeImage);
+router.post('/analyze', aiLimiter, optionalAuth, upload.single('image'), verifyUploadedImage, analyzeImage);
 router.post('/issues/check-duplicates', optionalAuth, checkDuplicates);
-router.post('/issues', optionalAuth, createIssue);
+router.post('/issues', submitLimiter, optionalAuth, createIssue);
 
 // Issue lifecycle & RBAC-protected actions
 router.patch('/issues/:id/status', authenticate, requireRole('AUTHORITY', 'CONTRACTOR'), updateIssueStatus);
@@ -95,9 +100,10 @@ router.post(
   authenticate,
   requireRole('AUTHORITY', 'CONTRACTOR'),
   upload.single('image'),
+  verifyUploadedImage,
   uploadCompletionPhoto
 );
-router.post('/issues/:id/verify-ai', authenticate, requireRole('AUTHORITY'), runAiRepairVerification);
+router.post('/issues/:id/verify-ai', aiLimiter, authenticate, requireRole('AUTHORITY'), runAiRepairVerification);
 router.post('/issues/:id/review', authenticate, requireRole('AUTHORITY'), reviewVerification);
 router.post('/issues/:id/flag-unresolved', authenticate, requireRole('CITIZEN', 'AUTHORITY'), flagUnresolvedByCitizen);
 router.post('/issues/:id/root-cause-tags', authenticate, requireRole('AUTHORITY'), addRootCauseTag);
@@ -128,10 +134,10 @@ router.patch('/budgets/:id', authenticate, requireRole('AUTHORITY'), updateBudge
 router.get('/signals', getSignals);
 router.post('/signals/:id/convert', authenticate, requireRole('AUTHORITY'), convertSignalToIssue);
 router.get('/notifications', optionalAuth, getNotifications);
-router.patch('/notifications/:id/read', optionalAuth, markNotificationRead);
+router.patch('/notifications/:id/read', authenticate, markNotificationRead);
 
-// AI Copilot (Authority only or optionalAuth for demo convenience; let's allow Authority + authenticated demo read)
-router.post('/copilot/ask', authenticate, requireRole('AUTHORITY'), runCopilot);
+// AI Copilot (Authority only)
+router.post('/copilot/ask', aiLimiter, authenticate, requireRole('AUTHORITY'), runCopilot);
 
 // Escalation sweep & Reset demo database (Authority only)
 router.post('/admin/run-escalations', authenticate, requireRole('AUTHORITY'), runEscalations);

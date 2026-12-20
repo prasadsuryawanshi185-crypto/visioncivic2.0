@@ -39,10 +39,23 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [weather, setWeather] = useState<WeatherState | null>(null);
+  const [serverWaking, setServerWaking] = useState(false);
 
   useEffect(() => {
-    fetchWeather().then(setWeather).catch(() => {});
+    let settled = false;
+    const wakeTimer = setTimeout(() => {
+      if (!settled) setServerWaking(true);
+    }, 2500);
+    fetchWeather()
+      .then(setWeather)
+      .catch(() => {})
+      .finally(() => {
+        settled = true;
+        clearTimeout(wakeTimer);
+        setServerWaking(false);
+      });
     fetchNotifications().then(setNotifications).catch(() => {});
+    return () => clearTimeout(wakeTimer);
   }, [location.pathname, user?.id]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -90,7 +103,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
 
   const handleMarkRead = async (id: string) => {
-    await markNotificationRead(id).catch(() => {});
+    if (user) {
+      await markNotificationRead(id).catch(() => {});
+    }
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
 
@@ -240,7 +255,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value as LangCode)}
-                aria-label="Language selector"
+                aria-label="Navigation language (sidebar and header)"
+                title="Translates sidebar navigation & header labels"
                 className="bg-transparent text-xs font-medium outline-none cursor-pointer"
               >
                 <option value="EN" className="dark:bg-slate-900">English</option>
@@ -323,6 +339,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             )}
           </div>
         </header>
+
+        {/* Cold-Start Server Notice */}
+        {serverWaking && (
+          <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 lg:px-6 py-2 text-xs font-medium">
+            Waking up backend server — first request after idle may take up to 30 seconds...
+          </div>
+        )}
 
         {/* Global Monsoon Banner */}
         {weather?.monsoonMode && (

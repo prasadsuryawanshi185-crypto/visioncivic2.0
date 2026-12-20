@@ -880,10 +880,11 @@ export function buildSeedDatabase(): DatabaseSchema {
       escalationLevel: 0,
       verification: {
         aiComparedAt: daysAgoIso(0.5),
-        aiVerdict: 'LIKELY_RESOLVED',
+        aiVerdict: 'PENDING',
         aiConfidence: null,
-        aiExplanation: '[Demo Comparison Fallback] Before/after photos attached for human engineer sign-off.',
-        aiProvider: 'Demo Seed Advisory',
+        aiExplanation:
+          'Demo seed note: CIV-331 uses inherited placeholder stock photos. Upload a real before/after photo pair to run accurate live Gemini Vision comparison.',
+        aiProvider: 'Demo Seed Record',
         isDemoMode: true,
         humanStatus: 'AWAITING_HUMAN_REVIEW',
       },
