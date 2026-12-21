@@ -81,20 +81,24 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="space-y-8 pb-8">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-10 border border-slate-800 shadow-xl">
+      <section className="relative overflow-hidden rounded-2xl bg-[#172B2A] text-white p-6 sm:p-10 border border-[#24403D] shadow-lg">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#0D9488]/20 blur-3xl"
+        />
         <div className="max-w-3xl space-y-5 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-300 text-xs font-semibold">
-            <Sparkles className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D9488]/20 border border-[#0D9488]/50 text-[#DCEFEA] text-xs font-semibold">
+            <Sparkles className="h-3.5 w-3.5 text-[#43D6C2] shrink-0" />
             Smart Civic Infrastructure Monitoring & Predictive Management
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight text-white">
             From Reactive Complaints to{' '}
-            <span className="text-teal-300">Predictive, Accountable Governance.</span>
+            <span className="text-[#43D6C2]">Predictive, Accountable Governance.</span>
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-            <strong>CivicSense</strong> transforms municipal infrastructure management by connecting citizen photo reports,
+          <p className="text-sm sm:text-base text-[#DCEFEA] leading-relaxed max-w-2xl">
+            <strong className="text-white">CivicSense</strong> transforms municipal infrastructure management by connecting citizen photo reports,
             AI defect detection, public-impact prioritization, duplicate & repeat-failure clustering, monsoon readiness,
             and human-verified repair accountability in one cohesive platform.
           </p>
@@ -102,19 +106,19 @@ export const LandingPage: React.FC = () => {
           <div className="flex flex-wrap gap-3 pt-2">
             <Link
               to="/report"
-              className="px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-lg transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition-colors"
             >
               <Camera className="h-4 w-4" /> Report an Issue
             </Link>
             <Link
               to="/dashboard"
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center gap-2 transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-[#DCEFEA] hover:bg-[#E8F5F0] text-[#172B2A] font-semibold text-sm flex items-center gap-2 transition-colors"
             >
               <LayoutDashboard className="h-4 w-4" /> Municipal Command Center
             </Link>
             <Link
               to="/public"
-              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold text-sm flex items-center gap-2 transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-[#C8DED6]/45 font-semibold text-sm flex items-center gap-2 transition-colors"
             >
               <Eye className="h-4 w-4" /> Public Dashboard
             </Link>
@@ -122,17 +126,19 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* Workflow Strip */}
-        <div className="mt-8 pt-6 border-t border-white/10">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
+        <div className="relative z-10 mt-8 pt-6 border-t border-[#C8DED6]/20">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#DCEFEA]/80 mb-3">
             End-to-End CivicSense Lifecycle
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {WORKFLOW_STEPS.map((step, i) => (
               <React.Fragment key={step}>
-                <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-bold tracking-wide text-teal-200">
+                <span className="px-3 py-1.5 rounded-lg bg-[#DCEFEA] border border-[#C8DED6] text-xs font-bold tracking-wide text-[#0D9488] shadow-sm">
                   {step}
                 </span>
-                {i < WORKFLOW_STEPS.length - 1 && <ArrowRight className="h-3.5 w-3.5 text-slate-400" />}
+                {i < WORKFLOW_STEPS.length - 1 && (
+                  <ArrowRight className="h-3.5 w-3.5 text-[#43D6C2] shrink-0" />
+                )}
               </React.Fragment>
             ))}
           </div>
@@ -150,7 +156,7 @@ export const LandingPage: React.FC = () => {
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">City Health Index</p>
-          <p className="text-2xl font-bold mt-1 text-blue-700 dark:text-sky-400">
+          <p className="text-2xl font-bold mt-1 text-[#0D9488] dark:text-[#43D6C2]">
             {stats ? `${stats.infrastructureHealth.overall}/100` : '—'}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">Across 8 monitored demo wards</p>
@@ -172,15 +178,15 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* Flagship Scenario Callout */}
-      <section className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <section className="bg-[#E8F5F0] dark:bg-[#172B2A] border border-[#C8DED6] dark:border-[#24403D] rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-sky-300">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D9488] dark:text-[#43D6C2]">
             Featured End-to-End Demo Scenario
           </span>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          <h2 className="text-lg font-bold text-[#172B2A] dark:text-white">
             CIV-1042: Critical Pothole Near City General Hospital (MG Road, Ward 112)
           </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
+          <p className="text-xs text-[#334D46] dark:text-[#DCEFEA] max-w-2xl">
             Walk through the complete lifecycle: 4 clustered citizen reports, hospital proximity priority score,
             2 prior failed patch records, suspected drainage root cause (CIV-1043), contractor assignment, before/after
             photo comparison, and mandatory human verification.
@@ -188,7 +194,7 @@ export const LandingPage: React.FC = () => {
         </div>
         <button
           onClick={() => navigate('/issues/CIV-1042')}
-          className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs flex items-center gap-2 shrink-0"
+          className="px-4 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-semibold text-xs flex items-center gap-2 shrink-0 transition-colors"
         >
           Inspect CIV-1042 <ArrowRight className="h-3.5 w-3.5" />
         </button>
@@ -207,12 +213,12 @@ export const LandingPage: React.FC = () => {
               <Link
                 key={item.title}
                 to={item.to}
-                className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 rounded-xl p-5 shadow-sm transition-all space-y-2.5"
+                className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#0D9488] rounded-xl p-5 shadow-sm transition-all space-y-2.5"
               >
-                <div className="h-10 w-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-400 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-lg bg-[#E8F5F0] dark:bg-[#172B2A] text-[#0D9488] dark:text-[#43D6C2] flex items-center justify-center">
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-sky-400">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#0D9488] dark:group-hover:text-[#43D6C2]">
                   {item.title}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{item.desc}</p>
@@ -235,14 +241,14 @@ export const LandingPage: React.FC = () => {
             <Link
               key={r.title}
               to={r.to}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 rounded-xl p-4 flex flex-col justify-between gap-3 transition-colors"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#0D9488] rounded-xl p-4 flex flex-col justify-between gap-3 transition-colors"
             >
               <div className="space-y-1.5">
-                <Icon className="h-5 w-5 text-teal-600 dark:text-teal-400" />
+                <Icon className="h-5 w-5 text-[#0D9488] dark:text-[#43D6C2]" />
                 <h3 className="font-bold text-sm">{r.title}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{r.desc}</p>
               </div>
-              <span className="text-xs font-semibold text-blue-700 dark:text-sky-400 flex items-center gap-1">
+              <span className="text-xs font-semibold text-[#0D9488] dark:text-[#43D6C2] flex items-center gap-1">
                 Open <ArrowRight className="h-3 w-3" />
               </span>
             </Link>
