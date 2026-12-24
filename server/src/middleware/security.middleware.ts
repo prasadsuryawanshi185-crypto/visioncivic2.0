@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
+import { awaitDurableCommit, persistUploadedImage } from '../data/persistentStorage.js';
 
 // Lightweight security headers (no extra dependency required)
 export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
@@ -83,8 +84,9 @@ export function isValidImageSignature(filePath: string): boolean {
   }
 }
 
-// Express middleware validating uploaded file signature and deleting spoofed files immediately
-export function verifyUploadedImage(req: Request, res: Response, next: NextFunction) {
+// Express middleware validating uploaded file signature, deleting spoofed files immediately,
+// and mirroring valid uploads into durable storage (SQLite BLOB + PostgreSQL BYTEA when configured).
+export async function verifyUploadedImage(req: Request, res: Response, next: NextFunction) {
   const file = req.file;
   if (!file) return next();
 
@@ -95,5 +97,44 @@ export function verifyUploadedImage(req: Request, res: Response, next: NextFunct
       message: 'Uploaded file is not a valid JPEG, PNG, or WebP image.',
     });
   }
+
+  try {
+    await persistUploadedImage(file.path, file.filename, file.mimetype);
+  } catch (err) {
+    console.error('[Storage] Durable image commit failed:', err instanceof Error ? err.message : err);
+    return res.status(503).json({
+      success: false,
+      message: 'Image could not be durably committed to persistent storage. Please retry.',
+    });
+  }
+  return next();
+}
+
+// Ensures every mutating API response (POST/PUT/PATCH/DELETE) waits for the atomic
+// PostgreSQL BEGIN...COMMIT transaction to complete BEFORE returning HTTP 2xx to the client.
+// If the commit fails, returns HTTP 503 instead of falsely reporting success.
+export function requireDurableCommit(req: Request, res: Response, next: NextFunction) {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
+    return next();
+  }
+  const origJson = res.json.bind(res);
+  res.json = ((body?: unknown) => {
+    if (res.statusCode >= 400) {
+      return origJson(body);
+    }
+    awaitDurableCommit()
+      .then(() => origJson(body))
+      .catch((err: unknown) => {
+        console.error('[Storage] Durable commit failed before response:', err instanceof Error ? err.message : err);
+        if (!res.headersSent) {
+          res.status(503);
+          origJson({
+            success: false,
+            message: 'Database commit failed; change was not durably saved. Please retry.',
+          });
+        }
+      });
+    return res;
+  }) as Response['json'];
   return next();
 }
