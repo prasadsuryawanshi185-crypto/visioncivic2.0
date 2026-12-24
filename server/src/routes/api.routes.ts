@@ -53,6 +53,8 @@ import {
   addContractorFeedback,
   addInfrastructureObservation,
   createOrMergeMaster,
+  downloadStorageBackup,
+  getAdminStorageStatus,
   getAuditTrail,
   getContractorDashboard,
   getContractorDetail,
@@ -230,7 +232,9 @@ router.post(
 router.get('/accountability/impact/analytics', getImpactDashboard);
 router.post('/accountability/impact/observations', authenticate, requireRole('AUTHORITY'), addInfrastructureObservation);
 
-// Audit trail (Authority only)
+// Audit trail & durable storage diagnostics (Authority only)
 router.get('/accountability/audit-trail', authenticate, requireRole('AUTHORITY'), getAuditTrail);
+router.get('/admin/storage/status', authenticate, requireRole('AUTHORITY'), getAdminStorageStatus);
+router.get('/admin/storage/backup', authenticate, requireRole('AUTHORITY'), downloadStorageBackup);
 
 export default router;

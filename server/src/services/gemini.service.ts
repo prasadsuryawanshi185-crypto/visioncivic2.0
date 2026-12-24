@@ -12,7 +12,7 @@ import {
   WardHealthSummary,
 } from '../types/index.js';
 import { getDepartmentForType } from './priority.service.js';
-import { UPLOADS_DIR } from '../utils/paths.js';
+import { readUploadedMedia } from '../data/persistentStorage.js';
 
 function getModelName(): string {
   return process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
@@ -42,16 +42,14 @@ async function loadImageAsInlineData(
     };
   }
 
-  // Server /uploads/<filename> URL
+  // Server /uploads/<filename> URL (reads disk cache, SQLite mirror, or PostgreSQL media fallback)
   if (imageUrlOrPath.startsWith('/uploads/')) {
     const filename = path.basename(imageUrlOrPath);
-    const fullPath = path.join(UPLOADS_DIR, filename);
-    if (fs.existsSync(fullPath)) {
-      const ext = path.extname(fullPath).toLowerCase();
-      const mimeType = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const media = await readUploadedMedia(filename);
+    if (media) {
       return {
-        data: fs.readFileSync(fullPath).toString('base64'),
-        mimeType,
+        data: media.buffer.toString('base64'),
+        mimeType: media.mimeType || 'image/jpeg',
       };
     }
     return null;

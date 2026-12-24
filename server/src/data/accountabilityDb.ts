@@ -1,10 +1,18 @@
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { SQLITE_DB_FILE, ensureServerDirs } from '../utils/paths.js';
 import { loadDb } from './database.js';
 
 let sqliteInstance: DatabaseSync | null = null;
 let initializedPath: string | null = null;
+let onMutationCallback: (() => void) | null = null;
+
+export function setSqliteMutationHook(cb: () => void): void {
+  onMutationCallback = cb;
+}
 
 export function getAccountabilityDb(): DatabaseSync {
   ensureServerDirs();
@@ -31,12 +39,42 @@ export function closeAccountabilityDb(): void {
   }
 }
 
+export function getSqliteIfInitialized(): DatabaseSync | null {
+  return sqliteInstance;
+}
+
+export function createConsistentSqliteSnapshotBuffer(): Buffer | null {
+  if (!sqliteInstance) return null;
+  const tmpFile = path.join(
+    os.tmpdir(),
+    `civicsense-snap-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`
+  );
+  try {
+    const escaped = tmpFile.replace(/'/g, "''");
+    sqliteInstance.exec(`VACUUM INTO '${escaped}';`);
+    return fs.readFileSync(tmpFile);
+  } catch {
+    try {
+      sqliteInstance.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      if (initializedPath && fs.existsSync(initializedPath)) {
+        return fs.readFileSync(initializedPath);
+      }
+    } catch {}
+    return null;
+  } finally {
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch {}
+  }
+}
+
 export function withTransaction<T>(fn: (db: DatabaseSync) => T): T {
   const db = getAccountabilityDb();
   db.exec('BEGIN IMMEDIATE;');
   try {
     const result = fn(db);
     db.exec('COMMIT;');
+    if (onMutationCallback) onMutationCallback();
     return result;
   } catch (err) {
     try {
@@ -337,6 +375,36 @@ function runMigrations(db: DatabaseSync): void {
     db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)').run(
       1,
       'initial_accountability_impact_engine',
+      new Date().toISOString()
+    );
+  }
+
+  if (!applied.has(2)) {
+    db.exec(`
+      -- v2: Unified Persistent Storage Mirror (Core JSON State + Uploaded Media BLOBs)
+      CREATE TABLE IF NOT EXISTS app_state_store (
+        state_key TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        schema_version INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS uploaded_media (
+        filename TEXT PRIMARY KEY,
+        mime_type TEXT NOT NULL,
+        byte_size INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        data_blob BLOB NOT NULL,
+        storage_backend TEXT NOT NULL DEFAULT 'LOCAL_DISK_AND_SQLITE',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_media_created ON uploaded_media(created_at DESC);
+    `);
+
+    db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)').run(
+      2,
+      'unified_persistent_state_and_media_mirror',
       new Date().toISOString()
     );
   }

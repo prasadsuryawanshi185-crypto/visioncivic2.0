@@ -33,6 +33,7 @@ import {
 import { getImpactAnalytics, recordObservation, TimePeriod } from '../services/impactEngine.service.js';
 import { cleanText } from '../utils/validation.js';
 import { getAccountabilityDb } from '../data/accountabilityDb.js';
+import { exportBackupSummary, getStorageStatus } from '../data/persistentStorage.js';
 
 function actorLabel(req: Request): string {
   return req.authUser?.name || req.authUser?.email || 'System User';
@@ -418,5 +419,26 @@ export const getAuditTrail = (req: Request, res: Response) => {
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Audit trail error.' });
+  }
+};
+
+// ==========================================
+// STORAGE DIAGNOSTICS & SAFE BACKUP EXPORT
+// ==========================================
+export const getAdminStorageStatus = (_req: Request, res: Response) => {
+  try {
+    res.json({ success: true, data: getStorageStatus() });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Storage status error.' });
+  }
+};
+
+export const downloadStorageBackup = (_req: Request, res: Response) => {
+  try {
+    const bundle = exportBackupSummary();
+    res.setHeader('Content-Disposition', `attachment; filename="civicsense-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+    res.json({ success: true, data: bundle });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Backup export error.' });
   }
 };

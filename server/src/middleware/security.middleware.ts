@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
+import { persistUploadedImage } from '../data/persistentStorage.js';
 
 // Lightweight security headers (no extra dependency required)
 export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
@@ -83,8 +84,9 @@ export function isValidImageSignature(filePath: string): boolean {
   }
 }
 
-// Express middleware validating uploaded file signature and deleting spoofed files immediately
-export function verifyUploadedImage(req: Request, res: Response, next: NextFunction) {
+// Express middleware validating uploaded file signature, deleting spoofed files immediately,
+// and mirroring valid uploads into durable storage (SQLite BLOB + PostgreSQL BYTEA when configured).
+export async function verifyUploadedImage(req: Request, res: Response, next: NextFunction) {
   const file = req.file;
   if (!file) return next();
 
@@ -94,6 +96,12 @@ export function verifyUploadedImage(req: Request, res: Response, next: NextFunct
       success: false,
       message: 'Uploaded file is not a valid JPEG, PNG, or WebP image.',
     });
+  }
+
+  try {
+    await persistUploadedImage(file.path, file.filename, file.mimetype);
+  } catch (err) {
+    console.warn('[Storage] Failed mirroring uploaded image:', err instanceof Error ? err.message : err);
   }
   return next();
 }

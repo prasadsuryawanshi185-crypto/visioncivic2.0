@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { getAccountabilityDb, logAudit, withTransaction } from '../data/accountabilityDb.js';
+import { readUploadedMedia } from '../data/persistentStorage.js';
 import { loadDb, saveDb } from '../data/database.js';
 import { VerificationCheckItem, VerificationStatus, VerificationWeights } from '../types/accountability.js';
 import { haversineDistanceMeters } from './geo.service.js';
@@ -91,19 +92,24 @@ export function updateVerificationWeights(
   });
 }
 
-function checkImageIntegrity(imageUrl: string): { ok: boolean; reason: string } {
+async function checkImageIntegrity(imageUrl: string): Promise<{ ok: boolean; reason: string }> {
   if (!imageUrl || imageUrl.trim().length < 5) {
     return { ok: false, reason: 'Image URL or file path is missing.' };
   }
   if (imageUrl.startsWith('/uploads/')) {
-    const fullPath = path.join(UPLOADS_DIR, path.basename(imageUrl));
-    if (!fs.existsSync(fullPath)) {
-      return { ok: false, reason: 'Uploaded file could not be found on server disk.' };
+    const filename = path.basename(imageUrl);
+    const fullPath = path.join(UPLOADS_DIR, filename);
+    if (fs.existsSync(fullPath)) {
+      if (!isValidImageSignature(fullPath)) {
+        return { ok: false, reason: 'Uploaded file failed JPEG/PNG/WebP magic-byte integrity validation.' };
+      }
+      return { ok: true, reason: 'Local upload passed magic-byte integrity check.' };
     }
-    if (!isValidImageSignature(fullPath)) {
-      return { ok: false, reason: 'Uploaded file failed JPEG/PNG/WebP magic-byte integrity validation.' };
+    const recovered = await readUploadedMedia(filename);
+    if (recovered) {
+      return { ok: true, reason: `Image recovered from durable mirror (${recovered.source}) and verified.` };
     }
-    return { ok: true, reason: 'Local upload passed magic-byte integrity check.' };
+    return { ok: false, reason: 'Uploaded file could not be found on disk or in durable media mirror.' };
   }
   if (imageUrl.startsWith('https://') || imageUrl.startsWith('http://')) {
     return { ok: true, reason: 'External image reference provided (cannot run local binary magic-byte inspection).' };
@@ -141,8 +147,8 @@ export async function submitRepairEvidence(
   let manualReviewFlag = false;
 
   // Check 1: Evidence completeness & file integrity
-  const beforeIntegrity = checkImageIntegrity(beforeUrl);
-  const afterIntegrity = checkImageIntegrity(afterUrl);
+  const beforeIntegrity = await checkImageIntegrity(beforeUrl);
+  const afterIntegrity = await checkImageIntegrity(afterUrl);
   const hasBothImages = Boolean(beforeUrl && afterUrl);
   const hasDescription = Boolean(input.repairDescription && input.repairDescription.trim().length >= 10);
   let completenessRatio = 0;
