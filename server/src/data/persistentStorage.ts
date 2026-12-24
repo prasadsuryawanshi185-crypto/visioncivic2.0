@@ -14,6 +14,7 @@ export type StorageBackendMode = 'REMOTE_POSTGRES' | 'LOCAL_PERSISTENT_DISK' | '
 interface StorageDiagnostics {
   mode: StorageBackendMode;
   durableAcrossRedeploys: boolean;
+  zeroDebounceTransactionalWrites: boolean;
   postgresConfigured: boolean;
   postgresConnected: boolean;
   renderEnvironment: boolean;
@@ -26,6 +27,7 @@ interface StorageDiagnostics {
 const state: StorageDiagnostics = {
   mode: 'LOCAL_PERSISTENT_DISK',
   durableAcrossRedeploys: true,
+  zeroDebounceTransactionalWrites: true,
   postgresConfigured: false,
   postgresConnected: false,
   renderEnvironment: false,
@@ -36,10 +38,10 @@ const state: StorageDiagnostics = {
 };
 
 let pgPool: Pool | null = null;
-let sqliteSyncTimer: NodeJS.Timeout | null = null;
-let coreDbSyncTimer: NodeJS.Timeout | null = null;
-let pendingCoreJson: string | null = null;
-let sqliteSyncInFlight = false;
+let latestCoreJson: string | null = null;
+let dirtyCore = false;
+let dirtySqlite = false;
+let commitChain: Promise<void> = Promise.resolve();
 
 function sha256(input: string | Buffer): string {
   return crypto.createHash('sha256').update(input).digest('hex');
@@ -87,7 +89,7 @@ function shouldUseSsl(connectionString: string): boolean {
 function writeAtomic(filePath: string, data: string | Buffer): void {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${filePath}.${process.pid}.tmp`;
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmp, data);
   fs.renameSync(tmp, filePath);
 }
@@ -113,10 +115,11 @@ function computeStorageMode(): void {
   const dbUrl = process.env.DATABASE_URL?.trim();
   state.postgresConfigured = Boolean(dbUrl);
   state.renderEnvironment = isOnRender();
-  // Detect Render persistent disk presence via explicit env or configured disk mount path
   state.renderDiskPathPresent =
     process.env.CIVICSENSE_DISK_MOUNTED === 'true' ||
-    (state.renderEnvironment && fs.existsSync('/opt/render/project/src/server/data') && process.env.RENDER_PERSISTENT_DISK === 'true');
+    (state.renderEnvironment &&
+      fs.existsSync('/opt/render/project/src/server/data') &&
+      process.env.RENDER_PERSISTENT_DISK === 'true');
 
   if (state.postgresConnected) {
     state.mode = 'REMOTE_POSTGRES';
@@ -139,8 +142,8 @@ async function initPostgresAndSync(): Promise<void> {
     pgPool = new Pool({
       connectionString: dbUrl,
       ssl,
-      max: 4,
-      connectionTimeoutMillis: 10_000,
+      max: 6,
+      connectionTimeoutMillis: 12_000,
       idleTimeoutMillis: 30_000,
     });
 
@@ -164,34 +167,34 @@ async function initPostgresAndSync(): Promise<void> {
     state.postgresConnected = true;
     state.lastError = null;
 
-    // 1. Check if PostgreSQL already holds a persisted core DB state
-    const existingCore = await pgPool.query<{ payload: Buffer; sha256: string; updated_at: Date }>(
-      `SELECT payload, sha256, updated_at FROM civicsense_state WHERE state_key = 'core_db_json'`
+    const existingCore = await pgPool.query<{ payload: Buffer; sha256: string }>(
+      `SELECT payload, sha256 FROM civicsense_state WHERE state_key = 'core_db_json'`
     );
-    const existingSqlite = await pgPool.query<{ payload: Buffer; sha256: string; updated_at: Date }>(
-      `SELECT payload, sha256, updated_at FROM civicsense_state WHERE state_key = 'accountability_sqlite'`
+    const existingSqlite = await pgPool.query<{ payload: Buffer; sha256: string }>(
+      `SELECT payload, sha256 FROM civicsense_state WHERE state_key = 'accountability_sqlite'`
     );
 
     if (existingCore.rows.length > 0) {
-      // Restore durable state onto local working files BEFORE loading DB caches
       const coreBuf = existingCore.rows[0].payload;
-      if (sha256(coreBuf) === existingCore.rows[0].sha256) {
-        writeAtomic(DB_FILE, coreBuf);
+      if (sha256(coreBuf) !== existingCore.rows[0].sha256) {
+        throw new Error('PostgreSQL core_db_json checksum mismatch detected on boot.');
       }
+      writeAtomic(DB_FILE, coreBuf);
+
       if (existingSqlite.rows.length > 0) {
         const sqlBuf = existingSqlite.rows[0].payload;
-        if (sha256(sqlBuf) === existingSqlite.rows[0].sha256) {
-          closeAccountabilityDb();
-          writeAtomic(SQLITE_DB_FILE, sqlBuf);
-          // Clear stale WAL/SHM sidecars after atomic snapshot restore
-          for (const sidecar of [`${SQLITE_DB_FILE}-wal`, `${SQLITE_DB_FILE}-shm`]) {
-            try {
-              if (fs.existsSync(sidecar)) fs.unlinkSync(sidecar);
-            } catch {}
-          }
+        if (sha256(sqlBuf) !== existingSqlite.rows[0].sha256) {
+          throw new Error('PostgreSQL accountability_sqlite checksum mismatch detected on boot.');
+        }
+        closeAccountabilityDb();
+        writeAtomic(SQLITE_DB_FILE, sqlBuf);
+        for (const sidecar of [`${SQLITE_DB_FILE}-wal`, `${SQLITE_DB_FILE}-shm`]) {
+          try {
+            if (fs.existsSync(sidecar)) fs.unlinkSync(sidecar);
+          } catch {}
         }
       }
-      // Hydrate any missing uploaded images from Postgres into local disk cache
+
       const mediaRows = await pgPool.query<{ filename: string; data_blob: Buffer }>(
         `SELECT filename, data_blob FROM civicsense_media`
       );
@@ -205,51 +208,58 @@ async function initPostgresAndSync(): Promise<void> {
         }
       }
       state.lastPostgresSyncAt = new Date().toISOString();
-      state.lastMigrationNote = `Restored state from PostgreSQL (core DB + ${existingSqlite.rows.length ? 'SQLite snapshot' : 'fresh SQLite'} + ${restoredFiles} media file(s) rehydrated to cache).`;
+      state.lastMigrationNote = `Restored state from PostgreSQL (core DB + ${existingSqlite.rows.length ? 'SQLite snapshot' : 'fresh SQLite'} + ${restoredFiles} media file(s) rehydrated).`;
       console.log(`[Storage] ${state.lastMigrationNote}`);
     } else {
-      // First-time safe migration: preserve local existing JSON + SQLite + uploads into PostgreSQL
       createOneTimePreMigrationBackup();
-      if (fs.existsSync(DB_FILE)) {
-        const buf = fs.readFileSync(DB_FILE);
-        await pgPool.query(
-          `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
-           VALUES ('core_db_json', $1, $2, NOW())
-           ON CONFLICT (state_key) DO NOTHING`,
-          [buf, sha256(buf)]
-        );
-      }
-      // Ensure local SQLite migrations run and push initial snapshot
-      getAccountabilityDb();
-      const snap = createConsistentSqliteSnapshotBuffer();
-      if (snap) {
-        await pgPool.query(
-          `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
-           VALUES ('accountability_sqlite', $1, $2, NOW())
-           ON CONFLICT (state_key) DO NOTHING`,
-          [snap, sha256(snap)]
-        );
-      }
-      // Migrate existing uploaded images from disk into Postgres
-      let migratedMedia = 0;
-      if (fs.existsSync(UPLOADS_DIR)) {
-        for (const entry of fs.readdirSync(UPLOADS_DIR)) {
-          const full = path.join(UPLOADS_DIR, entry);
-          if (!fs.statSync(full).isFile()) continue;
-          const buf = fs.readFileSync(full);
-          if (!isValidImageBuffer(buf)) continue;
-          await pgPool.query(
-            `INSERT INTO civicsense_media (filename, mime_type, byte_size, sha256, data_blob, created_at)
-             VALUES ($1, $2, $3, $4, $5, NOW())
-             ON CONFLICT (filename) DO NOTHING`,
-            [entry, detectMimeFromExt(entry), buf.length, sha256(buf), buf]
+      const client = await pgPool.connect();
+      try {
+        await client.query('BEGIN');
+        if (fs.existsSync(DB_FILE)) {
+          const buf = fs.readFileSync(DB_FILE);
+          await client.query(
+            `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
+             VALUES ('core_db_json', $1, $2, NOW())
+             ON CONFLICT (state_key) DO NOTHING`,
+            [buf, sha256(buf)]
           );
-          migratedMedia += 1;
         }
+        getAccountabilityDb();
+        const snap = createConsistentSqliteSnapshotBuffer();
+        if (snap) {
+          await client.query(
+            `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
+             VALUES ('accountability_sqlite', $1, $2, NOW())
+             ON CONFLICT (state_key) DO NOTHING`,
+            [snap, sha256(snap)]
+          );
+        }
+        let migratedMedia = 0;
+        if (fs.existsSync(UPLOADS_DIR)) {
+          for (const entry of fs.readdirSync(UPLOADS_DIR)) {
+            const full = path.join(UPLOADS_DIR, entry);
+            if (!fs.statSync(full).isFile()) continue;
+            const buf = fs.readFileSync(full);
+            if (!isValidImageBuffer(buf)) continue;
+            await client.query(
+              `INSERT INTO civicsense_media (filename, mime_type, byte_size, sha256, data_blob, created_at)
+               VALUES ($1, $2, $3, $4, $5, NOW())
+               ON CONFLICT (filename) DO NOTHING`,
+              [entry, detectMimeFromExt(entry), buf.length, sha256(buf), buf]
+            );
+            migratedMedia += 1;
+          }
+        }
+        await client.query('COMMIT');
+        state.lastPostgresSyncAt = new Date().toISOString();
+        state.lastMigrationNote = `Initial transactional migration to PostgreSQL completed (${migratedMedia} existing image(s) preserved).`;
+        console.log(`[Storage] ${state.lastMigrationNote}`);
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
       }
-      state.lastPostgresSyncAt = new Date().toISOString();
-      state.lastMigrationNote = `Initial migration to PostgreSQL completed (${migratedMedia} existing image(s) preserved).`;
-      console.log(`[Storage] ${state.lastMigrationNote}`);
     }
   } catch (err) {
     state.postgresConnected = false;
@@ -268,10 +278,8 @@ function backfillLocalSqliteMirrors(): void {
   const db = getAccountabilityDb();
   const now = new Date().toISOString();
 
-  // Backfill core DB JSON into SQLite app_state_store if present on disk
   if (fs.existsSync(DB_FILE)) {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
-    const hash = sha256(raw);
     db.prepare(
       `INSERT INTO app_state_store (state_key, payload_json, sha256, schema_version, updated_at)
        VALUES ('core_db_json', ?, ?, 1, ?)
@@ -279,10 +287,9 @@ function backfillLocalSqliteMirrors(): void {
          payload_json = excluded.payload_json,
          sha256 = excluded.sha256,
          updated_at = excluded.updated_at`
-    ).run(raw, hash, now);
+    ).run(raw, sha256(raw), now);
   }
 
-  // Backfill any existing valid images in UPLOADS_DIR into SQLite uploaded_media
   if (fs.existsSync(UPLOADS_DIR)) {
     const ins = db.prepare(
       `INSERT OR IGNORE INTO uploaded_media (filename, mime_type, byte_size, sha256, data_blob, storage_backend, created_at)
@@ -317,15 +324,12 @@ export async function initializePersistentStorage(): Promise<StorageDiagnostics>
 
   if (state.mode === 'EPHEMERAL_LOCAL_WARNING') {
     console.warn(
-      '[Storage WARNING] Running on Render WITHOUT DATABASE_URL or confirmed persistent disk! Registered users, complaints, accountability records, and uploaded photos WILL be lost on container restarts/redeploys.'
+      '[Storage WARNING] Running on Render WITHOUT DATABASE_URL or confirmed persistent disk! Data WILL be lost on container restarts/redeploys.'
     );
   }
   return { ...state };
 }
 
-/**
- * Recovery helper: if civicsense-db.json is missing on disk, check SQLite app_state_store before reseeding.
- */
 export function tryRecoverCoreDbJsonFromSqlite(): string | null {
   try {
     if (!fs.existsSync(SQLITE_DB_FILE)) return null;
@@ -341,8 +345,11 @@ export function tryRecoverCoreDbJsonFromSqlite(): string | null {
   }
 }
 
+/**
+ * Mirrors core JSON synchronously to SQLite and marks PostgreSQL dirty for immediate transactional commit.
+ * No 400ms debounce timer — callers await `awaitDurableCommit()` before returning HTTP success.
+ */
 export function mirrorCoreDbSnapshot(jsonString: string): void {
-  // 1. Synchronous SQLite local mirror (only if SQLite already initialized to avoid circular boot init)
   try {
     if (fs.existsSync(SQLITE_DB_FILE)) {
       const db = getAccountabilityDb();
@@ -357,88 +364,95 @@ export function mirrorCoreDbSnapshot(jsonString: string): void {
     }
   } catch {}
 
-  // 2. Durable PostgreSQL mirror (debounced write, flushed cleanly on shutdown)
-  if (!pgPool || !state.postgresConnected) return;
-  pendingCoreJson = jsonString;
-  if (coreDbSyncTimer) clearTimeout(coreDbSyncTimer);
-  coreDbSyncTimer = setTimeout(() => {
-    void pushPendingCoreJsonToPostgres();
-  }, 400);
-  if (coreDbSyncTimer.unref) coreDbSyncTimer.unref();
+  latestCoreJson = jsonString;
+  dirtyCore = true;
 }
 
-async function pushPendingCoreJsonToPostgres(): Promise<void> {
-  if (!pgPool || !state.postgresConnected || !pendingCoreJson) return;
-  const payload = pendingCoreJson;
-  pendingCoreJson = null;
-  try {
-    const buf = Buffer.from(payload, 'utf8');
-    await pgPool.query(
-      `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
-       VALUES ('core_db_json', $1, $2, NOW())
-       ON CONFLICT (state_key) DO UPDATE SET
-         payload = EXCLUDED.payload,
-         sha256 = EXCLUDED.sha256,
-         updated_at = NOW()`,
-      [buf, sha256(buf)]
-    );
-    state.lastPostgresSyncAt = new Date().toISOString();
-    state.lastError = null;
-  } catch (err) {
-    state.lastError = err instanceof Error ? err.message : String(err);
-    console.error('[Storage] Failed syncing core DB to PostgreSQL:', state.lastError);
-  }
-}
-
+/**
+ * Marks SQLite accountability DB dirty for immediate transactional commit (no 1000ms debounce).
+ */
 export function scheduleSqliteRemoteSync(): void {
-  if (!pgPool || !state.postgresConnected) return;
-  if (sqliteSyncTimer) clearTimeout(sqliteSyncTimer);
-  sqliteSyncTimer = setTimeout(() => {
-    void pushSqliteSnapshotToPostgres();
-  }, 1000);
-  if (sqliteSyncTimer.unref) sqliteSyncTimer.unref();
+  dirtySqlite = true;
 }
 
-async function pushSqliteSnapshotToPostgres(): Promise<void> {
-  if (!pgPool || !state.postgresConnected || sqliteSyncInFlight) return;
-  sqliteSyncInFlight = true;
-  try {
-    const buf = createConsistentSqliteSnapshotBuffer();
-    if (!buf) return;
-    await pgPool.query(
-      `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
-       VALUES ('accountability_sqlite', $1, $2, NOW())
-       ON CONFLICT (state_key) DO UPDATE SET
-         payload = EXCLUDED.payload,
-         sha256 = EXCLUDED.sha256,
-         updated_at = NOW()`,
-      [buf, sha256(buf)]
-    );
-    state.lastPostgresSyncAt = new Date().toISOString();
-    state.lastError = null;
-  } catch (err) {
-    state.lastError = err instanceof Error ? err.message : String(err);
-    console.error('[Storage] Failed syncing SQLite snapshot to PostgreSQL:', state.lastError);
-  } finally {
-    sqliteSyncInFlight = false;
+/**
+ * Executes a serialized, atomic PostgreSQL BEGIN...COMMIT transaction persisting
+ * any dirty core JSON and/or SQLite accountability snapshot BEFORE returning success.
+ * Throws if PostgreSQL is active and the transaction fails (caller returns HTTP 503).
+ */
+export function awaitDurableCommit(options?: { includeCore?: boolean; includeSqlite?: boolean }): Promise<void> {
+  if (!pgPool || !state.postgresConnected) {
+    return Promise.resolve();
   }
+
+  const runCommit = async () => {
+    if (!pgPool || !state.postgresConnected) return;
+    const writeCore = Boolean(options?.includeCore || dirtyCore);
+    const writeSqlite = Boolean(options?.includeSqlite || dirtySqlite);
+    if (!writeCore && !writeSqlite) return;
+
+    const corePayload = writeCore
+      ? latestCoreJson ?? (fs.existsSync(DB_FILE) ? fs.readFileSync(DB_FILE, 'utf8') : null)
+      : null;
+    const sqliteBuf = writeSqlite ? createConsistentSqliteSnapshotBuffer() : null;
+    if (!corePayload && !sqliteBuf) return;
+
+    const client = await pgPool.connect();
+    try {
+      await client.query('BEGIN');
+      if (corePayload) {
+        const coreBuf = Buffer.from(corePayload, 'utf8');
+        await client.query(
+          `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
+           VALUES ('core_db_json', $1, $2, NOW())
+           ON CONFLICT (state_key) DO UPDATE SET
+             payload = EXCLUDED.payload,
+             sha256 = EXCLUDED.sha256,
+             updated_at = NOW()`,
+          [coreBuf, sha256(coreBuf)]
+        );
+      }
+      if (sqliteBuf) {
+        await client.query(
+          `INSERT INTO civicsense_state (state_key, payload, sha256, updated_at)
+           VALUES ('accountability_sqlite', $1, $2, NOW())
+           ON CONFLICT (state_key) DO UPDATE SET
+             payload = EXCLUDED.payload,
+             sha256 = EXCLUDED.sha256,
+             updated_at = NOW()`,
+          [sqliteBuf, sha256(sqliteBuf)]
+        );
+      }
+      await client.query('COMMIT');
+      if (writeCore) dirtyCore = false;
+      if (writeSqlite) dirtySqlite = false;
+      state.lastPostgresSyncAt = new Date().toISOString();
+      state.lastError = null;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      state.lastError = err instanceof Error ? err.message : String(err);
+      throw new Error(`Durable database commit failed: ${state.lastError}`);
+    } finally {
+      client.release();
+    }
+  };
+
+  // Serialize commits so concurrent requests never overwrite newer snapshots
+  const next = commitChain.then(runCommit, runCommit);
+  commitChain = next.catch(() => {});
+  return next;
 }
 
 export async function flushPendingRemoteSync(): Promise<void> {
-  if (coreDbSyncTimer) {
-    clearTimeout(coreDbSyncTimer);
-    coreDbSyncTimer = null;
-  }
-  if (sqliteSyncTimer) {
-    clearTimeout(sqliteSyncTimer);
-    sqliteSyncTimer = null;
-  }
-  await pushPendingCoreJsonToPostgres();
-  await pushSqliteSnapshotToPostgres();
+  await awaitDurableCommit({ includeCore: dirtyCore, includeSqlite: dirtySqlite });
 }
 
 export async function closeRemoteStorage(): Promise<void> {
-  await flushPendingRemoteSync();
+  try {
+    await flushPendingRemoteSync();
+  } catch (err) {
+    console.error('[Storage] Error flushing on shutdown:', err instanceof Error ? err.message : err);
+  }
   if (pgPool) {
     try {
       await pgPool.end();
@@ -474,11 +488,14 @@ export async function persistUploadedImage(filePath: string, filename: string, m
     state.postgresConnected ? 'REMOTE_POSTGRES_AND_SQLITE' : 'LOCAL_DISK_AND_SQLITE',
     now
   );
+  dirtySqlite = true;
 
-  // 2. If PostgreSQL is active, persist durably in BYTEA table immediately
+  // 2. If PostgreSQL is active, commit image + updated SQLite mirror transactionally BEFORE returning
   if (pgPool && state.postgresConnected) {
+    const client = await pgPool.connect();
     try {
-      await pgPool.query(
+      await client.query('BEGIN');
+      await client.query(
         `INSERT INTO civicsense_media (filename, mime_type, byte_size, sha256, data_blob, created_at)
          VALUES ($1, $2, $3, $4, $5, NOW())
          ON CONFLICT (filename) DO UPDATE SET
@@ -488,21 +505,26 @@ export async function persistUploadedImage(filePath: string, filename: string, m
            data_blob = EXCLUDED.data_blob`,
         [safeName, normalizedMime, buf.length, hash, buf]
       );
+      await client.query('COMMIT');
       state.lastPostgresSyncAt = new Date().toISOString();
+      state.lastError = null;
     } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
       state.lastError = err instanceof Error ? err.message : String(err);
-      console.error('[Storage] Failed persisting uploaded media to PostgreSQL:', state.lastError);
+      throw new Error(`Durable media commit failed: ${state.lastError}`);
+    } finally {
+      client.release();
     }
+    await awaitDurableCommit({ includeSqlite: true });
   }
-
-  scheduleSqliteRemoteSync();
 }
 
-export async function readUploadedMedia(filename: string): Promise<{ buffer: Buffer; mimeType: string; source: string } | null> {
+export async function readUploadedMedia(
+  filename: string
+): Promise<{ buffer: Buffer; mimeType: string; source: string } | null> {
   const safeName = path.basename(filename);
   const fullPath = path.join(UPLOADS_DIR, safeName);
 
-  // 1. Fast disk cache lookup
   if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
     return {
       buffer: fs.readFileSync(fullPath),
@@ -511,7 +533,6 @@ export async function readUploadedMedia(filename: string): Promise<{ buffer: Buf
     };
   }
 
-  // 2. SQLite BLOB mirror fallback + self-heal disk cache
   try {
     const db = getAccountabilityDb();
     const row = db
@@ -524,7 +545,6 @@ export async function readUploadedMedia(filename: string): Promise<{ buffer: Buf
     }
   } catch {}
 
-  // 3. PostgreSQL BYTEA fallback + self-heal disk cache
   if (pgPool && state.postgresConnected) {
     try {
       const res = await pgPool.query<{ data_blob: Buffer; mime_type: string }>(
@@ -564,6 +584,8 @@ export function getStorageStatus() {
 
   return {
     ...state,
+    pendingCoreSync: dirtyCore,
+    pendingSqliteSync: dirtySqlite,
     dataDir: DATA_DIR,
     uploadsDir: UPLOADS_DIR,
     coreDbFileExists: coreExists,
@@ -582,7 +604,9 @@ export function exportBackupSummary() {
     .prepare(`SELECT payload_json, sha256, updated_at FROM app_state_store WHERE state_key = 'core_db_json'`)
     .get() as { payload_json: string; sha256: string; updated_at: string } | undefined;
   const mediaMeta = db
-    .prepare(`SELECT filename, mime_type, byte_size, sha256, storage_backend, created_at FROM uploaded_media ORDER BY created_at DESC`)
+    .prepare(
+      `SELECT filename, mime_type, byte_size, sha256, storage_backend, created_at FROM uploaded_media ORDER BY created_at DESC`
+    )
     .all() as Array<Record<string, unknown>>;
 
   return {

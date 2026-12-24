@@ -221,19 +221,18 @@ try {
     assert.equal(obs.status, 201);
   });
 
-  // Wait for debounced Postgres JSON + SQLite snapshot sync to finish (simulating post-write durability)
-  await sleep(3500);
-
-  // 5. FULL CONTAINER WIPE TEST: Kill old server, launch on a BRAND-NEW EMPTY temp directory!
-  await test('Survives COMPLETE local container wipe (new empty disk) via Neon PostgreSQL restore', async () => {
-    proc.kill();
-    await sleep(800);
+  // NO SLEEP! Immediately simulate a sudden hard crash (SIGKILL) right after HTTP 201 returns!
+  // Proves zero-debounce awaited PostgreSQL BEGIN...COMMIT durability.
+  await test('Survives 0ms IMMEDIATE hard crash (SIGKILL) + empty disk wipe via awaited Neon COMMIT', async () => {
+    proc.kill('SIGKILL');
+    await sleep(600);
 
     // Start brand-new container with EMPTY TMP_ROOT_2
     proc = startServer(TMP_ROOT_2);
     const h2 = await waitForHealth();
     assert.equal(h2.storage.mode, 'REMOTE_POSTGRES');
     assert.equal(h2.storage.postgresConnected, true);
+    assert.equal(h2.storage.zeroDebounceTransactionalWrites, true);
 
     // Registered user survived!
     const login2 = await jsonReq('/api/auth/login', {

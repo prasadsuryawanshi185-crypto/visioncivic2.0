@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { getAccountabilityDb, logAudit, withTransaction } from '../data/accountabilityDb.js';
 import { loadDb, saveDb } from '../data/database.js';
+import { awaitDurableCommit } from '../data/persistentStorage.js';
 import { Issue } from '../types/index.js';
 import { EscalationEvent, SlaMonitorState, SlaPolicy } from '../types/accountability.js';
 
@@ -447,6 +448,11 @@ export function evaluateAllSlaStates(options?: { triggeredBy?: string; nowMs?: n
 
   if (notificationsDirty) {
     saveDb(appDb);
+  }
+  if (notificationsDirty || newEscalations.length > 0) {
+    void awaitDurableCommit({ includeCore: notificationsDirty, includeSqlite: newEscalations.length > 0 }).catch(
+      (err) => console.error('[SLA Scheduler] Durable commit error:', err instanceof Error ? err.message : err)
+    );
   }
 
   return {

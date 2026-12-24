@@ -13,7 +13,7 @@ import {
   scheduleSqliteRemoteSync,
 } from './data/persistentStorage.js';
 import { startSlaScheduler, stopSlaScheduler } from './services/slaEngine.service.js';
-import { securityHeaders } from './middleware/security.middleware.js';
+import { requireDurableCommit, securityHeaders } from './middleware/security.middleware.js';
 import { SERVER_ROOT, SQLITE_DB_FILE, UPLOADS_DIR, ensureServerDirs } from './utils/paths.js';
 
 // Always load server/.env regardless of the launch working directory
@@ -76,8 +76,8 @@ app.get('/uploads/:filename', async (req, res) => {
   }
 });
 
-// API routes
-app.use('/api', apiRoutes);
+// API routes (all mutating routes await PostgreSQL COMMIT before returning 2xx)
+app.use('/api', requireDurableCommit, apiRoutes);
 
 // Health check with honest persistence & runtime status
 app.get('/health', (_req, res) => {
@@ -97,6 +97,7 @@ app.get('/health', (_req, res) => {
     storage: {
       mode: storage.mode,
       durableAcrossRedeploys: storage.durableAcrossRedeploys,
+      zeroDebounceTransactionalWrites: storage.zeroDebounceTransactionalWrites,
       postgresConfigured: storage.postgresConfigured,
       postgresConnected: storage.postgresConnected,
       sqliteMediaMirrorCount: storage.sqliteMediaMirrorCount,

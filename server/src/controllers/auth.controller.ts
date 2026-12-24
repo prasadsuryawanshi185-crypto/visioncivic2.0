@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { loadDb, saveDb } from '../data/database.js';
+import { awaitDurableCommit } from '../data/persistentStorage.js';
 import { hashPassword, sanitizeUser, signToken, verifyPassword } from '../middleware/auth.middleware.js';
 import { User } from '../types/index.js';
 import { cleanText, isValidEmail } from '../utils/validation.js';
@@ -27,7 +28,7 @@ export const login = (req: Request, res: Response) => {
   });
 };
 
-export const register = (req: Request, res: Response) => {
+export const register = async (req: Request, res: Response) => {
   const { name, email, password, wardId } = req.body || {};
   if (!cleanText(name) || !isValidEmail(email) || !password) {
     return res.status(400).json({ success: false, message: 'Name, valid email, and password are required.' });
@@ -58,6 +59,14 @@ export const register = (req: Request, res: Response) => {
 
   db.users.push(newUser);
   saveDb(db);
+  try {
+    await awaitDurableCommit({ includeCore: true });
+  } catch (err) {
+    return res.status(503).json({
+      success: false,
+      message: err instanceof Error ? err.message : 'Account could not be durably committed.',
+    });
+  }
 
   const token = signToken(newUser);
   res.status(201).json({
