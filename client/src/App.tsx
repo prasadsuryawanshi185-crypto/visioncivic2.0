@@ -22,6 +22,19 @@ const CitizenPage = lazy(() => import('./pages/CitizenPage').then((m) => ({ defa
 const PublicDashboardPage = lazy(() =>
   import('./pages/PublicDashboardPage').then((m) => ({ default: m.PublicDashboardPage }))
 );
+const SlaPage = lazy(() => import('./pages/SlaPage').then((m) => ({ default: m.SlaPage })));
+const MasterIncidentsPage = lazy(() =>
+  import('./pages/MasterIncidentsPage').then((m) => ({ default: m.MasterIncidentsPage }))
+);
+const ContractorPerformancePage = lazy(() =>
+  import('./pages/ContractorPerformancePage').then((m) => ({ default: m.ContractorPerformancePage }))
+);
+const VerificationCenterPage = lazy(() =>
+  import('./pages/VerificationCenterPage').then((m) => ({ default: m.VerificationCenterPage }))
+);
+const ImpactAnalyticsPage = lazy(() =>
+  import('./pages/ImpactAnalyticsPage').then((m) => ({ default: m.ImpactAnalyticsPage }))
+);
 
 const PageLoader = () => (
   <div className="py-20 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -53,6 +66,11 @@ export const App: React.FC = () => {
                     <Route path="/contractor" element={<ContractorPage />} />
                     <Route path="/citizen" element={<CitizenPage />} />
                     <Route path="/public" element={<PublicDashboardPage />} />
+                    <Route path="/sla" element={<SlaPage />} />
+                    <Route path="/master-incidents" element={<MasterIncidentsPage />} />
+                    <Route path="/contractor-performance" element={<ContractorPerformancePage />} />
+                    <Route path="/verification-center" element={<VerificationCenterPage />} />
+                    <Route path="/impact-analytics" element={<ImpactAnalyticsPage />} />
                     <Route path="*" element={<LandingPage />} />
                   </Routes>
                 </Suspense>

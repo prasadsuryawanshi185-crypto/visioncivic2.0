@@ -4,8 +4,10 @@ import cors from 'cors';
 import path from 'path';
 import apiRoutes from './routes/api.routes.js';
 import { getDbFilePath, loadDb } from './data/database.js';
+import { getAccountabilityDb, closeAccountabilityDb } from './data/accountabilityDb.js';
+import { startSlaScheduler, stopSlaScheduler } from './services/slaEngine.service.js';
 import { securityHeaders } from './middleware/security.middleware.js';
-import { SERVER_ROOT, UPLOADS_DIR, ensureServerDirs } from './utils/paths.js';
+import { SERVER_ROOT, SQLITE_DB_FILE, UPLOADS_DIR, ensureServerDirs } from './utils/paths.js';
 
 // Always load server/.env regardless of the launch working directory
 dotenv.config({ path: path.join(SERVER_ROOT, '.env') });
@@ -50,8 +52,10 @@ app.use(express.urlencoded({ extended: true, limit: '12mb' }));
 // Static uploads directory (always resolved to server/uploads/)
 app.use('/uploads', express.static(UPLOADS_DIR));
 
-// Initialize persistent JSON DB on boot
+// Initialize persistent JSON DB + normalized SQLite Accountability Engine on boot
 const db = loadDb();
+getAccountabilityDb();
+startSlaScheduler(60_000);
 
 // API routes
 app.use('/api', apiRoutes);
@@ -64,7 +68,7 @@ app.get('/health', (_req, res) => {
     status: 'online',
     service: 'CivicSense Smart Civic Infrastructure Engine',
     geminiConfigured,
-    persistence: `JSON File Store (${path.relative(process.cwd(), getDbFilePath()) || 'server/data/civicsense-db.json'})`,
+    persistence: `JSON Store (${path.relative(process.cwd(), getDbFilePath()) || 'server/data/civicsense-db.json'}) + SQLite (${path.relative(process.cwd(), SQLITE_DB_FILE) || 'server/data/civicsense-accountability.sqlite'})`,
     seededIssues: db.issues.length,
     wards: db.wards.length,
     timestamp: new Date().toISOString(),
@@ -77,7 +81,7 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   res.status(400).json({ success: false, message: err.message || 'Request failed.' });
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   const key = process.env.GEMINI_API_KEY;
   const geminiActive = Boolean(key && key.trim().length > 10 && !key.includes('your_gemini_api_key'));
   console.log(`\n==================================================`);
@@ -88,3 +92,17 @@ app.listen(PORT, () => {
   console.log(`Records:      ${db.issues.length} incidents across ${db.wards.length} wards`);
   console.log(`==================================================\n`);
 });
+
+function shutdown() {
+  stopSlaScheduler();
+  server.close(() => {
+    closeAccountabilityDb();
+    process.exit(0);
+  });
+  setTimeout(() => {
+    closeAccountabilityDb();
+    process.exit(0);
+  }, 1500).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

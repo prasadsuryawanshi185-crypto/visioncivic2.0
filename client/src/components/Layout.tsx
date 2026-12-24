@@ -2,12 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  Award,
+  BarChart3,
   Bell,
   Bot,
+  Clock,
   CloudRain,
   Eye,
   FilePlus2,
   GitBranch,
+  GitMerge,
   HardHat,
   Home,
   LayoutDashboard,
@@ -17,6 +21,7 @@ import {
   Menu,
   Moon,
   ShieldAlert,
+  ShieldCheck,
   Sun,
   UserCheck,
   X,
@@ -95,6 +100,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         { to: '/wards', label: t('navWards'), icon: Activity },
         { to: '/emergency', label: t('navEmergency'), icon: ShieldAlert },
         { to: '/copilot', label: t('navCopilot'), icon: Bot },
+      ],
+    },
+    {
+      label: 'Accountability Engine',
+      items: [
+        { to: '/sla', label: 'SLA & Escalation', icon: Clock },
+        { to: '/master-incidents', label: 'Master Incidents', icon: GitMerge },
+        { to: '/contractor-performance', label: 'Contractor Scores', icon: Award },
+        { to: '/verification-center', label: 'Verification Center', icon: ShieldCheck },
+        { to: '/impact-analytics', label: 'Impact Analytics', icon: BarChart3 },
       ],
     },
   ];

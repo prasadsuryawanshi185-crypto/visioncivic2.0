@@ -15,6 +15,9 @@ import { calculatePriority, getDepartmentForType, getSlaHoursForPriority } from 
 import { detectRepeatFailure, findDuplicateCandidates } from '../services/duplicate.service.js';
 import { analyzeImageWithGemini, normalizeSeverity, verifyRepairWithGemini } from '../services/gemini.service.js';
 import { cleanText, isValidCoord, isValidIssueType, isValidStatus } from '../utils/validation.js';
+import { syncIssueSlaState } from '../services/slaEngine.service.js';
+import { recordContractorAssignment } from '../services/contractorEngine.service.js';
+import { recordObservation } from '../services/impactEngine.service.js';
 
 function pushNotification(db: ReturnType<typeof loadDb>, notif: Omit<NotificationItem, 'id' | 'read' | 'createdAt'>) {
   db.notifications.unshift({
@@ -489,6 +492,9 @@ export const createIssue = (req: Request, res: Response) => {
     }
 
     saveDb(db);
+    try {
+      syncIssueSlaState(newIssue);
+    } catch {}
 
     res.status(201).json({
       success: true,
@@ -567,6 +573,17 @@ export const updateIssueStatus = (req: Request, res: Response) => {
   }
 
   saveDb(db);
+  try {
+    syncIssueSlaState(issue, { progressAt: nowIso });
+    if (issue.assignedContractorId && nextStatus === 'REOPENED') {
+      recordContractorAssignment({
+        contractorId: issue.assignedContractorId,
+        issueId: issue.id,
+        reopened: true,
+        provenance: 'VERIFIED_REAL',
+      });
+    }
+  } catch {}
   res.json({ success: true, data: issue });
 };
 
@@ -654,6 +671,16 @@ export const assignContractor = (req: Request, res: Response) => {
   }
 
   saveDb(db);
+  try {
+    syncIssueSlaState(issue, { acceptedAt: nowIso, progressAt: nowIso });
+    recordContractorAssignment({
+      contractorId: contractor.id,
+      issueId: issue.id,
+      assignedAt: nowIso,
+      dueAt: workOrder.slaDueAt,
+      provenance: 'VERIFIED_REAL',
+    });
+  } catch {}
   res.json({ success: true, data: { issue, workOrder } });
 };
 
@@ -717,6 +744,17 @@ export const uploadCompletionPhoto = async (req: Request, res: Response) => {
   });
 
   saveDb(db);
+  try {
+    syncIssueSlaState(issue, { progressAt: nowIso });
+    if (issue.assignedContractorId) {
+      recordContractorAssignment({
+        contractorId: issue.assignedContractorId,
+        issueId: issue.id,
+        evidenceComplete: true,
+        provenance: 'VERIFIED_REAL',
+      });
+    }
+  } catch {}
   res.json({ success: true, data: issue });
 };
 
@@ -923,6 +961,38 @@ export const reviewVerification = (req: Request, res: Response) => {
   }
 
   saveDb(db);
+  try {
+    syncIssueSlaState(issue, { progressAt: nowIso });
+    if (issue.assignedContractorId) {
+      recordContractorAssignment({
+        contractorId: issue.assignedContractorId,
+        issueId: issue.id,
+        completedAt: decision === 'APPROVE' ? nowIso : null,
+        verificationPassed: decision === 'APPROVE',
+        reopened: decision !== 'APPROVE',
+        evidenceComplete: Boolean(issue.afterImage),
+        provenance: 'VERIFIED_REAL',
+      });
+    }
+    if (decision === 'APPROVE') {
+      recordObservation(
+        {
+          wardId: issue.wardId,
+          department: issue.department,
+          category: issue.type,
+          issueId: issue.id,
+          phase: 'AFTER',
+          metricName: 'Post-Verification Defect Count',
+          metricValue: 0,
+          unit: 'count',
+          provenance: 'VERIFIED_REAL',
+          notes: notes || 'Human-verified repair approval.',
+          observedAt: nowIso,
+        },
+        req.authUser?.name || 'Municipal Authority'
+      );
+    }
+  } catch {}
   res.json({ success: true, data: issue });
 };
 
@@ -969,6 +1039,18 @@ export const flagUnresolvedByCitizen = (req: Request, res: Response) => {
   });
 
   saveDb(db);
+  try {
+    syncIssueSlaState(issue, { progressAt: nowIso });
+    if (issue.assignedContractorId) {
+      recordContractorAssignment({
+        contractorId: issue.assignedContractorId,
+        issueId: issue.id,
+        reopened: true,
+        repeatFailed: true,
+        provenance: 'VERIFIED_REAL',
+      });
+    }
+  } catch {}
   res.json({ success: true, data: issue });
 };
 

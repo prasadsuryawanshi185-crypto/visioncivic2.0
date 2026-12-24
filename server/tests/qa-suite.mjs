@@ -275,5 +275,5 @@ try {
   console.log(`\nQA_SUITE_PASSED: ${passed}/${passed} tests green.`);
 } finally {
   serverProc.kill();
-  fs.rmSync(TMP_ROOT, { recursive: true, force: true });
+  fs.rmSync(TMP_ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

@@ -7,6 +7,7 @@ export const DATA_DIR = process.env.CIVICSENSE_DATA_DIR
   ? path.resolve(process.env.CIVICSENSE_DATA_DIR)
   : path.join(SERVER_ROOT, 'data');
 export const DB_FILE = path.join(DATA_DIR, 'civicsense-db.json');
+export const SQLITE_DB_FILE = path.join(DATA_DIR, 'civicsense-accountability.sqlite');
 export const UPLOADS_DIR = process.env.CIVICSENSE_UPLOADS_DIR
   ? path.resolve(process.env.CIVICSENSE_UPLOADS_DIR)
   : path.join(SERVER_ROOT, 'uploads');

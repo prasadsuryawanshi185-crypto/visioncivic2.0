@@ -3,4 +3,5 @@ dist
 .env
 server/uploads/*
 server/data/civicsense-db.json
+server/data/*.sqlite*
 *.log
